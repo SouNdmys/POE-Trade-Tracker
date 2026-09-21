@@ -456,6 +456,7 @@ pub struct AppShell {
     pub(crate) exchange_trend_synced: (u32, u64),
     /// 交易所页"截至哪天看"的日期框（YYYY-MM-DD；空 = 现在）。
     pub(crate) exchange_as_of_input: gpui::Entity<gpui_component::input::InputState>,
+    pub(crate) exchange_search_input: gpui::Entity<gpui_component::input::InputState>,
     /// The season boundary date box (YYYY-MM-DD; empty = right now). One box
     /// serves both "start on this date" and "ended on this date".
     pub(crate) season_date_input: gpui::Entity<gpui_component::input::InputState>,
@@ -809,6 +810,18 @@ impl AppShell {
                     .default_value(as_of)
             })
         };
+        let exchange_search_input = cx.new(|cx| gpui_component::input::InputState::new(window, cx));
+        cx.subscribe(
+            &exchange_search_input,
+            |this: &mut AppShell, _, event, cx| {
+                if matches!(event, gpui_component::input::InputEvent::Change) {
+                    this.exchange_selected = None;
+                    this.exchange_hover = None;
+                    cx.notify();
+                }
+            },
+        )
+        .detach();
         // A picked currency or a typed holding is a new question, so the page
         // is rebuilt; the read itself is backgrounded, so this stays cheap.
         for (select, is_have) in [(convert_have.clone(), true), (convert_need.clone(), false)] {
@@ -871,6 +884,7 @@ impl AppShell {
             exchange_trend_select,
             exchange_trend_synced: (0, 0),
             exchange_as_of_input,
+            exchange_search_input,
             season_date_input,
             season_info: None,
             season_info_loading: false,

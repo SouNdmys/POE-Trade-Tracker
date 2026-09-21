@@ -48,3 +48,5 @@ pub use wave::{
 };
 #[cfg(windows)]
 pub use win32::pump_thread_messages;
+#[cfg(windows)]
+pub use win32::simplified_chinese;

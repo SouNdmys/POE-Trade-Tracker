@@ -23,12 +23,16 @@ use crate::ui::{
 const ROW_LIMIT: usize = 200;
 
 /// Filter the whole result before the rendering cap, so quiet assets remain reachable.
-fn category_rows<'a>(
+#[cfg(windows)]
+fn filtered_rows<'a>(
     rows: &'a [ptt_runtime::reports::ExchangeRow],
     category: Option<&str>,
+    search: &crate::names::ExchangeSearch,
+    query: &str,
 ) -> Vec<&'a ptt_runtime::reports::ExchangeRow> {
     rows.iter()
         .filter(|row| category.is_none_or(|category| row.category == category))
+        .filter(|row| search.matches(row.asset_id.as_str(), query))
         .collect()
 }
 
@@ -66,6 +70,9 @@ impl AppShell {
         let model: ptt_runtime::reports::ExchangeModel = (**model).clone();
         let text = self.text();
         let language = self.language();
+        let query =
+            crate::names::exchange_query(self.exchange_search_input.read(cx).value().as_ref());
+        let search = crate::names::exchange_search(self.settings.active_profile.game);
 
         // ---- 页头：联赛、锚、覆盖率、市场漂移 ----
         let mut head = div().p_3().flex().flex_col().gap_1();
@@ -450,7 +457,7 @@ impl AppShell {
                 text.exchange_no_data
             }));
         }
-        let filtered = category_rows(&model.rows, self.exchange_category);
+        let filtered = filtered_rows(&model.rows, self.exchange_category, search, &query);
         if filtered.is_empty() && !model.rows.is_empty() {
             rows = rows.child(empty_state(text.exchange_filtered_empty));
         }
@@ -567,7 +574,8 @@ impl AppShell {
                     .flex_col()
                     .overflow_hidden()
                     .child(head)
-                    .child(self.exchange_category_row(&model, cx))
+                    .child(self.exchange_search_row(cx))
+                    .child(self.exchange_category_row(&model, &query, cx))
                     .child(range_row)
                     .child(header)
                     .child(scrollable(rows, "exchange-rows")),
@@ -575,9 +583,11 @@ impl AppShell {
             .child(detail)
     }
 
+    #[cfg(windows)]
     fn exchange_category_row(
         &self,
         model: &ptt_runtime::reports::ExchangeModel,
+        query: &str,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let text = self.text();
@@ -592,8 +602,9 @@ impl AppShell {
             categories.push(Some("other"));
         }
         let mut bar = div().px_3().pb_1().h_flex().flex_wrap().gap_1();
+        let search = crate::names::exchange_search(self.settings.active_profile.game);
         for category in categories {
-            let count = category_rows(&model.rows, category).len();
+            let count = filtered_rows(&model.rows, category, search, query).len();
             let label = category.map_or(text.exchange_category_all, |slug| {
                 crate::i18n::exchange_category(text, slug)
             });
@@ -620,7 +631,7 @@ impl AppShell {
                     })),
             );
         }
-        let count = category_rows(&model.rows, self.exchange_category).len();
+        let count = filtered_rows(&model.rows, self.exchange_category, search, query).len();
         bar.child(
             mono(ptt_runtime::report_text::fill(
                 text.exchange_filtered_count,
@@ -629,6 +640,40 @@ impl AppShell {
             .text_size(fs(FS_10_5))
             .text_color(c(TEXT_META)),
         )
+    }
+
+    #[cfg(windows)]
+    fn exchange_search_row(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let text = self.text();
+        div()
+            .px_3()
+            .pb_2()
+            .h_flex()
+            .items_center()
+            .gap_2()
+            .child(
+                mono(text.exchange_search)
+                    .text_size(fs(FS_10_5))
+                    .text_color(c(TEXT_META)),
+            )
+            .child(
+                div()
+                    .w(px(230.))
+                    .child(Input::new(&self.exchange_search_input).with_size(Size::Small)),
+            )
+            .child(
+                button(
+                    "exchange-search-clear",
+                    LedgerButton::Quiet,
+                    text.exchange_search_clear,
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.exchange_search_input
+                        .update(cx, |state, cx| state.set_value("", window, cx));
+                    cx.notify();
+                })),
+            )
     }
 
     /// 时段档位条：24h / 3d / 7d / 账本全长。当前档金字 + 2px 金下划线，

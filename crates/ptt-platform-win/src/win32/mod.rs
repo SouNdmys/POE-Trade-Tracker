@@ -3,6 +3,7 @@ mod hud;
 mod mouse_hook;
 mod region_overlay;
 mod self_test;
+mod text;
 mod wave;
 
 pub(crate) use hotkeys::{register_hot_key, unregister_hot_key};
@@ -32,3 +33,4 @@ pub(super) fn error_from_windows(
 }
 
 pub use hud::pump_thread_messages;
+pub use text::simplified_chinese;

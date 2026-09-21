@@ -108,6 +108,87 @@ pub fn search_keys(asset: &CatalogAsset) -> Vec<String> {
     keys
 }
 
+/// The exchange has a Simplified Chinese UI and a Traditional Chinese catalog.
+/// Normalise only its search keys, never the names used by OCR.
+#[cfg(windows)]
+pub fn exchange_query(text: &str) -> String {
+    fold_query(&ptt_platform_win::simplified_chinese(text))
+}
+
+#[cfg(windows)]
+pub struct ExchangeSearch(std::collections::BTreeMap<String, Vec<String>>);
+
+#[cfg(windows)]
+impl ExchangeSearch {
+    fn new(catalog: &Catalog) -> Self {
+        Self(
+            catalog
+                .assets()
+                .iter()
+                .map(|asset| {
+                    let keys = search_keys(asset)
+                        .iter()
+                        .map(|key| exchange_query(key))
+                        .collect();
+                    (asset.id.replace('_', "-"), keys)
+                })
+                .collect(),
+        )
+    }
+
+    pub fn matches(&self, id: &str, folded_query: &str) -> bool {
+        folded_query.is_empty()
+            || self
+                .0
+                .get(id)
+                .is_some_and(|keys| keys.iter().any(|key| key.contains(folded_query)))
+            || fold_query(id).contains(folded_query)
+    }
+}
+
+/// Catalogs do not change while the app runs; avoid native conversion on every frame.
+#[cfg(windows)]
+pub fn exchange_search(game: ptt_core::Game) -> &'static ExchangeSearch {
+    use std::sync::OnceLock;
+    static POE1: OnceLock<ExchangeSearch> = OnceLock::new();
+    static POE2: OnceLock<ExchangeSearch> = OnceLock::new();
+    match game {
+        ptt_core::Game::Poe1 => {
+            POE1.get_or_init(|| ExchangeSearch::new(ptt_runtime::domain::poe1_catalog()))
+        }
+        ptt_core::Game::Poe2 => {
+            POE2.get_or_init(|| ExchangeSearch::new(ptt_runtime::domain::poe2_catalog()))
+        }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod exchange_search_tests {
+    use super::*;
+
+    #[test]
+    fn either_script_and_both_id_spellings_find_the_same_asset_in_both_games() {
+        for game in [ptt_core::Game::Poe1, ptt_core::Game::Poe2] {
+            let search = exchange_search(game);
+            for query in [
+                "神圣",
+                "神聖石",
+                "Divine Orb",
+                "DIV",
+                "divine_orb",
+                "divine-orb",
+                "  ",
+            ] {
+                assert!(
+                    search.matches("divine-orb", &exchange_query(query)),
+                    "{game:?}: {query}"
+                );
+            }
+            assert!(!search.matches("divine-orb", &exchange_query("chaos")));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
