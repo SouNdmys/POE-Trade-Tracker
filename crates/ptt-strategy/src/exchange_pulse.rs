@@ -51,6 +51,10 @@ pub struct ExchangeAssetPulse {
     pub value_in_anchor: Option<Ratio>,
     /// 日 VWAP 序列（升序），ninja 式 7 天走势的原料。
     pub value_by_day: Vec<(NaiveDate, Ratio)>,
+    /// Dated evidence for analysis; a missing date must never become a shorter week.
+    pub daily_history: Vec<ExchangeDayPoint>,
+    pub latest_price_hour: Option<i64>,
+    pub latest_price_source: Option<ExchangePriceSource>,
     pub trend_bps_raw: Option<i64>,
     /// 扣掉市场中位漂移之后的趋势。赛季末实测漂移 +794bps/周——
     /// 不扣的话满屏都是假升值。
@@ -75,6 +79,21 @@ pub struct ExchangeAssetPulse {
     /// 开服头几天锚极稀缺，基线那天可能只有几个锚的成交额——那时的
     /// "涨跌"是噪声不是行情，谁要拿涨跌去挑人看，得先能看见这个分量。
     pub trend_baseline_anchor_volume: Option<u64>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ExchangePriceSource {
+    Direct,
+    Via(MarketAssetId),
+}
+
+#[derive(Clone, Debug)]
+pub struct ExchangeDayPoint {
+    pub day: NaiveDate,
+    pub value: Ratio,
+    /// Actual traded units across pairs, not anchor turnover and not consumption.
+    pub units: u64,
+    pub source: ExchangePriceSource,
 }
 
 #[derive(Clone, Debug)]
@@ -141,16 +160,20 @@ pub fn exchange_pulse(
     };
 
     let mut value_by_day: BTreeMap<&MarketAssetId, BTreeMap<NaiveDate, Ratio>> = BTreeMap::new();
+    let mut source_by_day: BTreeMap<(&MarketAssetId, NaiveDate), ExchangePriceSource> =
+        BTreeMap::new();
     // 直连的先落。
     for (day, assets) in &direct_by_day {
         for (asset, (quote, own)) in assets {
             if let Some(rate) = ratio_from_u128(*quote, *own) {
                 value_by_day.entry(asset).or_default().insert(*day, rate);
+                source_by_day.insert((asset, *day), ExchangePriceSource::Direct);
             }
         }
     }
     // 桥接：没有直连锚价的资产，取当日成交量最大的、当日有锚价的对手做桥。
-    let mut bridged: BTreeMap<&MarketAssetId, BTreeMap<NaiveDate, (Ratio, u64)>> = BTreeMap::new();
+    let mut bridged: BTreeMap<&MarketAssetId, BTreeMap<NaiveDate, (Ratio, u64, &MarketAssetId)>> =
+        BTreeMap::new();
     for stat in day_stats {
         if stat.asset_a == *anchor || stat.asset_b == *anchor {
             continue;
@@ -180,17 +203,18 @@ pub fn exchange_pulse(
             // 同一天出现多个可用桥时留成交量更大的那个：桥越粗越可信。
             let slot = bridged.entry(asset).or_default();
             match slot.get(&stat.day) {
-                Some((_, volume)) if *volume >= partner_volume => {}
+                Some((_, volume, _)) if *volume >= partner_volume => {}
                 _ => {
-                    slot.insert(stat.day, (value, partner_volume));
+                    slot.insert(stat.day, (value, partner_volume, partner));
                 }
             }
         }
     }
     for (asset, days) in bridged {
         let target = value_by_day.entry(asset).or_default();
-        for (day, (rate, _)) in days {
+        for (day, (rate, _, partner)) in days {
             target.entry(day).or_insert(rate);
+            source_by_day.insert((asset, day), ExchangePriceSource::Via(partner.clone()));
         }
     }
 
@@ -208,6 +232,7 @@ pub fn exchange_pulse(
     // 该日所有含此资产的市场里，此资产的成交单位数 × 当日锚价（直连或桥接）。
     // 没算出当日锚价的那天不计——"算不出"不冒充零。
     let mut day_volume: BTreeMap<&MarketAssetId, BTreeMap<NaiveDate, u128>> = BTreeMap::new();
+    let mut day_units: BTreeMap<(&MarketAssetId, NaiveDate), u64> = BTreeMap::new();
     for stat in day_stats {
         for (asset, own) in [
             (&stat.asset_a, stat.volume_a),
@@ -216,6 +241,8 @@ pub fn exchange_pulse(
             if asset == anchor || own == 0 {
                 continue;
             }
+            let units = day_units.entry((asset, stat.day)).or_default();
+            *units = units.saturating_add(own);
             let Some(value) = value_by_day.get(asset).and_then(|days| days.get(&stat.day)) else {
                 continue;
             };
@@ -304,6 +331,22 @@ pub fn exchange_pulse(
             });
             ExchangeAssetPulse {
                 value_in_anchor: fold.latest_value(),
+                latest_price_hour: fold.value_by_hour.last_key_value().map(|(hour, _)| *hour),
+                latest_price_source: fold
+                    .value_by_hour
+                    .last_key_value()
+                    .map(|(_, (_, _, source))| source.clone()),
+                daily_history: value_by_day
+                    .get(&asset_id)
+                    .into_iter()
+                    .flat_map(|days| days.iter())
+                    .map(|(day, value)| ExchangeDayPoint {
+                        day: *day,
+                        value: value.clone(),
+                        units: day_units.get(&(asset_id, *day)).copied().unwrap_or(0),
+                        source: source_by_day[&(asset_id, *day)].clone(),
+                    })
+                    .collect(),
                 value_by_day: value_by_day
                     .get(&asset_id)
                     .map(|days| {
@@ -418,7 +461,7 @@ pub fn exchange_hour_ledger(
                 .anchor_volume_by_hour
                 .iter()
                 .filter_map(|(hour_ts, volume)| {
-                    let (value, _) = fold.value_by_hour.get(hour_ts)?;
+                    let (value, _, _) = fold.value_by_hour.get(hour_ts)?;
                     Some(ExchangeHourPoint {
                         hour_ts: *hour_ts,
                         value: value.clone(),
@@ -529,7 +572,7 @@ pub fn peak_window(profile: &[u64; 24]) -> Option<(u8, u8)> {
 /// （直连记 u128::MAX，桥接记对手成交量）：粗桥优先，和日侧一个规矩。
 #[derive(Default)]
 struct HourFold {
-    value_by_hour: BTreeMap<i64, (Ratio, u128)>,
+    value_by_hour: BTreeMap<i64, (Ratio, u128, ExchangePriceSource)>,
     anchor_volume_by_hour: BTreeMap<i64, u128>,
     depth_sum: u128,
     depth_samples: u64,
@@ -540,7 +583,7 @@ impl HourFold {
     fn latest_value(&self) -> Option<Ratio> {
         self.value_by_hour
             .last_key_value()
-            .map(|(_, (value, _))| value.clone())
+            .map(|(_, (value, _, _))| value.clone())
     }
 }
 
@@ -606,8 +649,8 @@ fn fold_hours<'a>(hour_stats: &'a [ExchangePairHour], anchor: &MarketAssetId) ->
                 continue;
             }
             // 该小时这资产的锚价：直连优先，否则经对手一步桥接。
-            let (value, weight) = match hour_rate(stat.hour_ts, asset) {
-                Some(value) => (value, u128::MAX),
+            let (value, weight, source) = match hour_rate(stat.hour_ts, asset) {
+                Some(value) => (value, u128::MAX, ExchangePriceSource::Direct),
                 None => {
                     let Some(anchor_per_partner) = hour_rate(stat.hour_ts, partner) else {
                         continue;
@@ -620,7 +663,11 @@ fn fold_hours<'a>(hour_stats: &'a [ExchangePairHour], anchor: &MarketAssetId) ->
                     let Some(value) = compose(&anchor_per_partner, &partner_per_asset) else {
                         continue;
                     };
-                    (value, u128::from(partner_volume))
+                    (
+                        value,
+                        u128::from(partner_volume),
+                        ExchangePriceSource::Via(partner.clone()),
+                    )
                 }
             };
             let fold = folds.entry(asset).or_default();
@@ -631,9 +678,10 @@ fn fold_hours<'a>(hour_stats: &'a [ExchangePairHour], anchor: &MarketAssetId) ->
             fold.depth_sum += anchor_value(stock_mid, &value);
             fold.depth_samples += 1;
             match fold.value_by_hour.get(&stat.hour_ts) {
-                Some((_, existing)) if *existing >= weight => {}
+                Some((_, existing, _)) if *existing >= weight => {}
                 _ => {
-                    fold.value_by_hour.insert(stat.hour_ts, (value, weight));
+                    fold.value_by_hour
+                        .insert(stat.hour_ts, (value, weight, source));
                 }
             }
         }

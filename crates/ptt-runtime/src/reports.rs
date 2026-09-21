@@ -3524,6 +3524,7 @@ pub struct ExchangeRow {
     pub asset_id: MarketAssetId,
     /// Same game category as the export; labels belong to the UI catalogue.
     pub category: &'static str,
+    pub analysis: Option<ptt_strategy::ExchangeAnalysis>,
     pub value_in_anchor: Option<ptt_trade_domain::Ratio>,
     pub trend_bps_raw: Option<i64>,
     pub trend_bps_relative: Option<i64>,
@@ -3581,6 +3582,9 @@ pub struct ExchangeModel {
     /// 历史视角（设置里填了截至日期）。小时级的列在这个视角下全空，
     /// 界面用它决定画 "-" 还是画数。
     pub historical: bool,
+    pub analysis_end_day: Option<chrono::NaiveDate>,
+    /// Full UTC days verified against rollup marks by the loader, not inferred from trades.
+    pub analysis_complete_days: u8,
     /// 小时账本，由 loader 填（按水位缓存）。`None` = 历史视角，或探针的纯模型路径。
     pub ledger: Option<ExchangeLedgerModel>,
     /// 成交/小时列现在按哪个窗口算（`apply_exchange_window` 之后才有值）。
@@ -4220,6 +4224,7 @@ pub fn exchange_model(
         &thresholds,
         as_of,
     );
+    let analysis_end_day = exchange_analysis_end_day(as_of, watermark);
 
     let tracked: std::collections::BTreeSet<MarketAssetId> = tuning
         .settlement_assets
@@ -4246,6 +4251,8 @@ pub fn exchange_model(
         .map(|asset| ExchangeRow {
             asset_id: asset.asset_id.clone(),
             category: categories.get(&asset.asset_id).copied().unwrap_or("other"),
+            analysis: analysis_end_day
+                .map(|end| ptt_strategy::exchange_analysis(asset, end, as_of.is_some())),
             value_in_anchor: asset.value_in_anchor.clone(),
             trend_bps_raw: asset.trend_bps_raw,
             trend_bps_relative: asset.trend_bps_relative,
@@ -4339,6 +4346,8 @@ pub fn exchange_model(
         confirmed_empty_hours: 0,
         reconcile: None,
         historical: as_of.is_some(),
+        analysis_end_day,
+        analysis_complete_days: 0,
         ledger: None,
         window_hours: None,
     })
@@ -4418,6 +4427,97 @@ fn exchange_price_gaps<'a>(
         .into_iter()
         .map(|(asset, (_, gap))| (asset, gap))
         .collect()
+}
+
+/// A UTC day is eligible only after its last hour has reached the watermark.
+pub fn exchange_analysis_end_day(
+    as_of: Option<chrono::NaiveDate>,
+    watermark: Option<i64>,
+) -> Option<chrono::NaiveDate> {
+    as_of.or_else(|| {
+        chrono::DateTime::from_timestamp(watermark?.checked_add(3600)?, 0)?
+            .date_naive()
+            .pred_opt()
+    })
+}
+
+/// The loader owns completeness evidence; a pure model starts at zero verified days.
+pub fn apply_exchange_analysis_coverage(
+    model: &mut ExchangeModel,
+    marks: &[ptt_storage::ExchangeDayMark],
+) {
+    let Some(end) = model.analysis_end_day else {
+        return;
+    };
+    let start = end - chrono::Days::new(6);
+    model.analysis_complete_days = marks
+        .iter()
+        .filter(|mark| mark.hour_count == 24)
+        .filter_map(|mark| chrono::NaiveDate::parse_from_str(&mark.utc_day, "%Y-%m-%d").ok())
+        .filter(|day| (start..=end).contains(day))
+        .collect::<std::collections::BTreeSet<_>>()
+        .len() as u8;
+}
+
+/// Same dated metrics as the desktop view, so the probe cannot acquire its own formula.
+pub fn render_exchange_analysis(
+    model: &ExchangeModel,
+    language: UiLanguage,
+    top: usize,
+) -> Vec<String> {
+    use crate::report_text::pick;
+    let mut lines = vec![format!(
+        "{}: {} | {}: {} | {}: {}/7",
+        pick(language, "anchor", "计价锚"),
+        model.anchor_asset_id,
+        pick(language, "reference end (UTC)", "参考终日（UTC）"),
+        model
+            .analysis_end_day
+            .map_or_else(|| "-".to_owned(), |day| day.to_string()),
+        pick(language, "complete days", "完整日期"),
+        model.analysis_complete_days
+    )];
+    let price = |value: Option<&ptt_trade_domain::Ratio>| {
+        value.map_or_else(
+            || "-".to_owned(),
+            |ratio| format!("{:.6}", ratio.numerator as f64 / ratio.denominator as f64),
+        )
+    };
+    let change = |value: Option<i64>| {
+        value.map_or_else(
+            || "-".to_owned(),
+            crate::report_text::signed_percent_from_basis_points,
+        )
+    };
+    let mut rows: Vec<_> = model
+        .rows
+        .iter()
+        .filter_map(|row| row.analysis.as_ref().map(|analysis| (row, analysis)))
+        .collect();
+    rows.sort_by_key(|(_, analysis)| analysis.vs_mean_bps.unwrap_or(i64::MAX));
+    for (row, analysis) in rows.into_iter().take(top) {
+        lines.push(format!(
+            "{} [{}] | {} {} | {} ≈{} / {} | {} {} / {} | {} {} | {} {} | {}/7 | {} {}",
+            row.asset_id,
+            row.category,
+            pick(language, "price", "价格"),
+            price(analysis.current.as_ref()),
+            pick(language, "7d mean/median", "7日均价/中位"),
+            price(analysis.mean_7d.as_ref()),
+            price(analysis.median_7d.as_ref()),
+            pick(language, "vs mean/median", "较均价/中位"),
+            change(analysis.vs_mean_bps),
+            change(analysis.vs_median_bps),
+            pick(language, "3d trend", "3日趋势"),
+            change(analysis.trend_3d_bps),
+            pick(language, "units change", "成交件数变化"),
+            change(analysis.units_change_bps),
+            analysis.days.len(),
+            pick(language, "converted days", "换算日期"),
+            analysis.bridged_days
+        ));
+    }
+    lines
 }
 
 /// 文本包装，形状同其余 `*_report`。
@@ -8059,6 +8159,97 @@ mod route_walk_tests {
             Some(120),
             "3 × 2 × 1/5 = 6/5, so 100 comes back as 120"
         );
+    }
+}
+
+#[cfg(test)]
+mod exchange_analysis_model_tests {
+    use super::*;
+
+    fn day(number: u32) -> chrono::NaiveDate {
+        chrono::NaiveDate::from_ymd_opt(2026, 9, number).unwrap()
+    }
+
+    #[test]
+    fn analysis_follows_the_configured_anchor_and_requires_full_day_marks() {
+        const TARGET: &str = "Metadata/Items/Currency/CurrencyAddModToMagic";
+        for (slug, path, scale) in [
+            ("divine-orb", "Metadata/Items/Currency/CurrencyModValues", 1),
+            (
+                "chaos-orb",
+                "Metadata/Items/Currency/CurrencyRerollRare",
+                100,
+            ),
+            (
+                "exalted-orb",
+                "Metadata/Items/Currency/CurrencyAddModToRare",
+                500,
+            ),
+        ] {
+            let mut tuning = MarketTuning {
+                settlement_assets: vec![
+                    "chaos-orb".into(),
+                    "divine-orb".into(),
+                    "exalted-orb".into(),
+                ],
+                anchor_asset: Some(slug.into()),
+                ..MarketTuning::default()
+            };
+            tuning.exchange.as_of_day = "2026-09-19".into();
+            let rows: Vec<_> = (13..=19)
+                .map(|number| ptt_storage::ExchangeDayMarketRow {
+                    utc_day: day(number).to_string(),
+                    asset_a: path.into(),
+                    asset_b: TARGET.into(),
+                    volume_a: 100 * scale * if number < 17 { 10 } else { 8 },
+                    volume_b: 100,
+                    hours_covered: 2,
+                })
+                .collect();
+            let mut model =
+                exchange_model(&rows, &[], "test", ptt_core::Game::Poe2, &tuning, None).unwrap();
+            assert_eq!(model.anchor_asset_id.as_str(), slug);
+            let analysis = model.rows[0].analysis.as_ref().unwrap();
+            assert_eq!(
+                analysis.current,
+                Some(ptt_trade_domain::Ratio::from_parts(8 * scale, 1).unwrap())
+            );
+            assert_eq!(analysis.vs_median_bps, Some(-2_000));
+            assert_eq!(analysis.units_change_bps, Some(0));
+            assert_eq!(model.analysis_complete_days, 0);
+            let mut marks: Vec<_> = (13..=19)
+                .map(|number| ptt_storage::ExchangeDayMark {
+                    utc_day: day(number).to_string(),
+                    hour_count: 24,
+                    market_count: 1,
+                    computed_at: Utc::now(),
+                })
+                .collect();
+            apply_exchange_analysis_coverage(&mut model, &marks);
+            // Pair traded only two hours; the complete-day evidence belongs to the whole feed.
+            assert_eq!(model.analysis_complete_days, 7);
+            marks[0].hour_count = 12;
+            apply_exchange_analysis_coverage(&mut model, &marks);
+            assert_eq!(model.analysis_complete_days, 6);
+        }
+    }
+
+    #[test]
+    fn reference_stops_at_the_last_complete_utc_day_or_explicit_history_date() {
+        let hour = |h| day(19).and_hms_opt(h, 0, 0).unwrap().and_utc().timestamp();
+        assert_eq!(
+            exchange_analysis_end_day(None, Some(hour(22))),
+            Some(day(18))
+        );
+        assert_eq!(
+            exchange_analysis_end_day(None, Some(hour(23))),
+            Some(day(19))
+        );
+        assert_eq!(
+            exchange_analysis_end_day(Some(day(15)), Some(hour(23))),
+            Some(day(15))
+        );
+        assert_eq!(exchange_analysis_end_day(None, None), None);
     }
 }
 

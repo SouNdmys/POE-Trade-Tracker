@@ -2170,6 +2170,10 @@ fn load_exchange(
         watermark,
     )?;
     let newest_complete = now.timestamp().div_euclid(3600) * 3600 - 3600;
+    let day_marks = store
+        .list_exchange_day_marks(game, &league)
+        .map_err(|error| format!("day marks: {error}"))?;
+    ptt_runtime::reports::apply_exchange_analysis_coverage(&mut model, &day_marks);
     model.synced_through = watermark;
     model.hours_behind = watermark.map_or(0, |mark| ((newest_complete - mark) / 3600).max(0));
     // 小时 mark 随明细一起被清理，所以这个计数天然只覆盖保留窗内的小时；

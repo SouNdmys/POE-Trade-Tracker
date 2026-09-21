@@ -46,6 +46,7 @@ pub mod domain {
         RiskAssessment, RiskThresholds, RouteAccounting, TrendVerdict, Valuation, ValuationMode,
         ValuationStatus,
     };
+    pub use ptt_strategy::{ExchangeAnalysis, ExchangePriceSource};
     pub use ptt_trade_engine::{
         AssetAmount, AssetUnit, CaptureTimeEvidence, ComparisonDirection, ConversionPath,
         ExecutionRiskFlag, PairFill, TriangleEvaluation,

@@ -35,6 +35,8 @@
 //!       镜像交易所页的明细栏与时段档位：按水位读整段保留期的精简小时行，建小时
 //!       账本（打印读库/建账耗时），打印该资产逐小时的价与成交额、峰值时段，
 //!       再按同一档位重排表格打印前 15 行——页面上点一行/切一档看到的就是这些。
+//!   `exchange_probe --analysis [--as-of YYYY-MM-DD] [--top N]`
+//!       只读本地账本，镜像页面的 7 日参考、3 日趋势与成交件数，沿用设置里的锚。
 //!
 //! `--reconcile`/`--status`/`--audit`/`--export`/`--radar`/`--series` 的联赛默认取设置里的 `exchange.league`，
 //! `--league` 可覆盖；其余子命令仍要求显式 `--league`。
@@ -65,7 +67,8 @@ mod probe {
             || has("--audit")
             || has("--export")
             || has("--radar")
-            || has("--series");
+            || has("--series")
+            || has("--analysis");
         if !any_command {
             return Err("nothing to do: see the file header for subcommands".to_owned());
         }
@@ -156,10 +159,74 @@ mod probe {
         if has("--series") {
             session.series(option("--asset"), option("--range"))?;
         }
+        if has("--analysis") {
+            session.analysis(option("--as-of"), top)?;
+        }
         Ok(())
     }
 
     impl Session {
+        fn analysis(&self, as_of: Option<String>, top: usize) -> Result<(), String> {
+            let local = std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
+            let settings = ptt_settings::SettingsStore::release_default_from(&local)
+                .load()
+                .settings;
+            let mut tuning = settings.market_tuning(self.game);
+            if let Some(day) = as_of {
+                chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+                    .map_err(|error| format!("--as-of: {error}"))?;
+                tuning.exchange.as_of_day = day;
+            }
+            let store =
+                ptt_storage::MarketStore::open(ptt_runtime::pipeline::default_database_path())
+                    .map_err(|error| error.to_string())?;
+            let watermark = store
+                .exchange_watermark(&self.realm, &self.league)
+                .map_err(|error| error.to_string())?;
+            let as_of =
+                chrono::NaiveDate::parse_from_str(tuning.exchange.as_of_day.trim(), "%Y-%m-%d")
+                    .ok();
+            let Some(end) = ptt_runtime::reports::exchange_analysis_end_day(as_of, watermark)
+            else {
+                println!("analysis: no watermark or reference date");
+                return Ok(());
+            };
+            let days = store
+                .load_exchange_days(
+                    &self.realm,
+                    &self.league,
+                    &(end - chrono::Days::new(6)).to_string(),
+                    &end.to_string(),
+                )
+                .map_err(|error| error.to_string())?;
+            let hours = match ptt_runtime::reports::exchange_hour_window(watermark)
+                .filter(|_| as_of.is_none())
+            {
+                Some((from, to)) => store
+                    .load_exchange_hours(&self.realm, &self.league, from, to)
+                    .map_err(|error| error.to_string())?,
+                None => Vec::new(),
+            };
+            let mut model = ptt_runtime::reports::exchange_model(
+                &days,
+                &hours,
+                &self.league,
+                self.game,
+                &tuning,
+                watermark,
+            )?;
+            let marks = store
+                .list_exchange_day_marks(&self.realm, &self.league)
+                .map_err(|error| error.to_string())?;
+            ptt_runtime::reports::apply_exchange_analysis_coverage(&mut model, &marks);
+            for line in
+                ptt_runtime::reports::render_exchange_analysis(&model, settings.ui_language, top)
+            {
+                println!("{line}");
+            }
+            Ok(())
+        }
+
         /// 镜像雷达页「交易所雷达」段：同一个模型函数，多打印耗时——
         /// 大雷达的图是全连接的，先在真实库上量一次，再决定要不要按小时缓存。
         fn radar(&self) -> Result<(), String> {

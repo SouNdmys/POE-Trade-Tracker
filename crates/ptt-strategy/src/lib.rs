@@ -9,6 +9,7 @@
 mod anchor_value;
 mod day_rollup;
 mod exact;
+mod exchange_analysis;
 mod exchange_pulse;
 mod execution_safety;
 mod maker_strategy;
@@ -22,9 +23,11 @@ pub use anchor_value::{
     Valuation, ValuationMode, ValuationRequest, ValuationStatus, value_against_anchor,
 };
 pub use day_rollup::{PairDayRollup, SnapshotPairFold, build_pair_day_rollups};
+pub use exchange_analysis::{ExchangeAnalysis, exchange_analysis};
 pub use exchange_pulse::{
-    ExchangeAssetPulse, ExchangeHourLedger, ExchangeHourPoint, ExchangePairDay, ExchangePairHour,
-    ExchangePulse, exchange_hour_ledger, exchange_pulse, peak_window,
+    ExchangeAssetPulse, ExchangeDayPoint, ExchangeHourLedger, ExchangeHourPoint, ExchangePairDay,
+    ExchangePairHour, ExchangePriceSource, ExchangePulse, exchange_hour_ledger, exchange_pulse,
+    peak_window,
 };
 pub use execution_safety::{
     Actionability, ExecutionRisk, ModelCaveat, RiskAssessment, RiskThresholds, assess_path,

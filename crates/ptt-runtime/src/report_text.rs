@@ -1209,7 +1209,11 @@ fn report_pairs() -> Vec<(&'static str, &'static str, &'static str)> {
 /// A local helper rather than a two-instance catalogue struct: these are
 /// per-variant matches, so the pairing is already stated at each arm and a
 /// struct would only move it somewhere the match cannot check.
-const fn pick(language: UiLanguage, english: &'static str, chinese: &'static str) -> &'static str {
+pub(crate) const fn pick(
+    language: UiLanguage,
+    english: &'static str,
+    chinese: &'static str,
+) -> &'static str {
     match language {
         UiLanguage::English => english,
         UiLanguage::Chinese => chinese,
