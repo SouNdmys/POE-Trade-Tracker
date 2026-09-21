@@ -150,7 +150,7 @@ pub fn exchange_pulse(
         }
     }
     // 桥接：没有直连锚价的资产，取当日成交量最大的、当日有锚价的对手做桥。
-    let mut bridged: BTreeMap<&MarketAssetId, BTreeMap<NaiveDate, Ratio>> = BTreeMap::new();
+    let mut bridged: BTreeMap<&MarketAssetId, BTreeMap<NaiveDate, (Ratio, u64)>> = BTreeMap::new();
     for stat in day_stats {
         if stat.asset_a == *anchor || stat.asset_b == *anchor {
             continue;
@@ -180,16 +180,16 @@ pub fn exchange_pulse(
             // 同一天出现多个可用桥时留成交量更大的那个：桥越粗越可信。
             let slot = bridged.entry(asset).or_default();
             match slot.get(&stat.day) {
-                Some(existing) if existing.compare_value(&value).is_ge() => {}
+                Some((_, volume)) if *volume >= partner_volume => {}
                 _ => {
-                    slot.insert(stat.day, value);
+                    slot.insert(stat.day, (value, partner_volume));
                 }
             }
         }
     }
     for (asset, days) in bridged {
         let target = value_by_day.entry(asset).or_default();
-        for (day, rate) in days {
+        for (day, (rate, _)) in days {
             target.entry(day).or_insert(rate);
         }
     }
@@ -885,6 +885,74 @@ mod exchange_pulse_tests {
         assert_eq!(pulse.assets[0].asset_id, asset("divine-orb"));
         assert_eq!(pulse.assets[1].asset_id, asset("chaos-orb"));
         assert_eq!(pulse.assets[1].anchor_volume_by_day, vec![(day(0), 200)]);
+    }
+}
+
+#[cfg(test)]
+mod bridge_selection_tests {
+    use super::*;
+
+    fn asset(id: &str) -> MarketAssetId {
+        MarketAssetId::try_new(id).unwrap()
+    }
+
+    #[test]
+    fn daily_bridge_uses_volume_not_the_highest_price_for_any_anchor() {
+        for anchor in ["chaos-orb", "divine-orb", "exalted-orb"] {
+            let day = NaiveDate::from_ymd_opt(2026, 9, 19).unwrap();
+            let hour_ts = day.and_hms_opt(12, 0, 0).unwrap().and_utc().timestamp();
+            let mut days = vec![
+                (anchor, "thin-bridge", 1_000, 1),
+                (anchor, "thick-bridge", 1_000, 1_000),
+                ("thin-bridge", "target", 1, 10), // target = 100 anchor, tiny trade
+                ("thick-bridge", "target", 1_000, 100), // target = 10 anchor, busy trade
+            ]
+            .into_iter()
+            .map(|(a, b, volume_a, volume_b)| ExchangePairDay {
+                day,
+                asset_a: asset(a),
+                asset_b: asset(b),
+                volume_a,
+                volume_b,
+            })
+            .collect::<Vec<_>>();
+            for _ in 0..2 {
+                let hours: Vec<_> = days
+                    .iter()
+                    .map(|row| ExchangePairHour {
+                        hour_ts,
+                        asset_a: row.asset_a.clone(),
+                        asset_b: row.asset_b.clone(),
+                        volume_a: row.volume_a,
+                        volume_b: row.volume_b,
+                        lowest_stock_a: 0,
+                        highest_stock_a: 0,
+                        lowest_stock_b: 0,
+                        highest_stock_b: 0,
+                    })
+                    .collect();
+                let thresholds = AnalyticsThresholds::try_new(2, 7, 70, 500, 300, 0).unwrap();
+                let pulse = exchange_pulse(&days, &hours, &asset(anchor), 3, &thresholds, None);
+                let target = pulse
+                    .assets
+                    .iter()
+                    .find(|row| row.asset_id == asset("target"))
+                    .unwrap();
+                let expected = Ratio::from_parts(10, 1).unwrap();
+                assert_eq!(
+                    target.value_in_anchor,
+                    Some(expected.clone()),
+                    "hourly {anchor}"
+                );
+                assert_eq!(target.value_by_day, vec![(day, expected)], "daily {anchor}");
+                // SQL ordering and input orientation cannot change which bridge is busiest.
+                days.reverse();
+                for row in &mut days {
+                    std::mem::swap(&mut row.asset_a, &mut row.asset_b);
+                    std::mem::swap(&mut row.volume_a, &mut row.volume_b);
+                }
+            }
+        }
     }
 }
 
