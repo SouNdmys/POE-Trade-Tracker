@@ -993,6 +993,15 @@ mod bridge_selection_tests {
                     "hourly {anchor}"
                 );
                 assert_eq!(target.value_by_day, vec![(day, expected)], "daily {anchor}");
+                assert_eq!(target.daily_history[0].units, 110);
+                assert_eq!(
+                    target.daily_history[0].source,
+                    ExchangePriceSource::Via(asset("thick-bridge"))
+                );
+                assert_eq!(
+                    target.latest_price_source,
+                    Some(ExchangePriceSource::Via(asset("thick-bridge")))
+                );
                 // SQL ordering and input orientation cannot change which bridge is busiest.
                 days.reverse();
                 for row in &mut days {

@@ -183,12 +183,14 @@ impl AppShell {
                         cx.notify();
                     })),
                 )
-                .child(
-                    div()
-                        .w(px(96.))
-                        .flex_none()
-                        .child(Select::new(&self.exchange_trend_select).with_size(Size::Small)),
-                )
+                .when(!self.exchange_analysis_view, |line| {
+                    line.child(
+                        div()
+                            .w(px(96.))
+                            .flex_none()
+                            .child(Select::new(&self.exchange_trend_select).with_size(Size::Small)),
+                    )
+                })
                 // ---- 截至哪天看 ----
                 // 四测提出的"从赛季初看到 6-30"：终点钉在一天，涨跌与走势
                 // 从那天往回算；小时级的列诚实留空。
@@ -246,6 +248,10 @@ impl AppShell {
                 StatusKind::Warning,
                 &ptt_runtime::report_text::fill(text.exchange_historical_tag, &[as_of]),
             )));
+        }
+
+        if self.exchange_analysis_view {
+            return self.render_exchange_analysis(&model, head, cx);
         }
 
         // ---- 大雷达："新面孔"条 ----
@@ -584,7 +590,7 @@ impl AppShell {
     }
 
     #[cfg(windows)]
-    fn exchange_category_row(
+    pub(super) fn exchange_category_row(
         &self,
         model: &ptt_runtime::reports::ExchangeModel,
         query: &str,
@@ -603,8 +609,19 @@ impl AppShell {
         }
         let mut bar = div().px_3().pb_1().h_flex().flex_wrap().gap_1();
         let search = crate::names::exchange_search(self.settings.active_profile.game);
+        let scoped = if self.exchange_analysis_view {
+            self.exchange_stock_rows(model, cx)
+        } else {
+            filtered_rows(&model.rows, None, search, query)
+        };
+        let count_in = |category: Option<&str>| {
+            scoped
+                .iter()
+                .filter(|row| category.is_none_or(|category| row.category == category))
+                .count()
+        };
         for category in categories {
-            let count = filtered_rows(&model.rows, category, search, query).len();
+            let count = count_in(category);
             let label = category.map_or(text.exchange_category_all, |slug| {
                 crate::i18n::exchange_category(text, slug)
             });
@@ -631,7 +648,7 @@ impl AppShell {
                     })),
             );
         }
-        let count = filtered_rows(&model.rows, self.exchange_category, search, query).len();
+        let count = count_in(self.exchange_category);
         bar.child(
             mono(ptt_runtime::report_text::fill(
                 text.exchange_filtered_count,
@@ -643,7 +660,7 @@ impl AppShell {
     }
 
     #[cfg(windows)]
-    fn exchange_search_row(&self, cx: &mut Context<Self>) -> gpui::Div {
+    pub(super) fn exchange_search_row(&self, cx: &mut Context<Self>) -> gpui::Div {
         let text = self.text();
         div()
             .px_3()
@@ -651,6 +668,24 @@ impl AppShell {
             .h_flex()
             .items_center()
             .gap_2()
+            .flex_wrap()
+            .child(
+                button(
+                    "exchange-view-switch",
+                    LedgerButton::Secondary,
+                    if self.exchange_analysis_view {
+                        text.exchange_view_overview
+                    } else {
+                        text.exchange_view_analysis
+                    },
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.exchange_analysis_view = !this.exchange_analysis_view;
+                    this.exchange_selected = None;
+                    cx.notify();
+                })),
+            )
             .child(
                 mono(text.exchange_search)
                     .text_size(fs(FS_10_5))
@@ -1302,14 +1337,14 @@ fn tinted_cell(value: String, width: f32, color: Token) -> gpui::Div {
 /// `+50.00%` / `-26.00%`：与监视页同款，正负一眼可辨。
 /// 超过 ±999% 只显示 `>+999%` / `<-999%`：开服头几天以稀缺锚计价的涨幅能到
 /// 几千万个百分点，数字没错但一格只放得下一行（28px 硬约束），方向比位数重要。
-fn signed_percent(basis_points: i64) -> String {
+pub(super) fn signed_percent(basis_points: i64) -> String {
     // 封顶和符号规则都住在 report_text 里:三页各自一套的时候,雷达无号、
     // 交易所有号、只有这一页封顶。
     ptt_runtime::report_text::signed_percent_from_basis_points(basis_points)
 }
 
 /// Ratio → 展示小数。f64 只在这条绘制边界上出现（既有裁定）。
-fn ratio_text(ratio: &ptt_trade_domain::Ratio) -> String {
+pub(super) fn ratio_text(ratio: &ptt_trade_domain::Ratio) -> String {
     price_text(ratio.numerator as f64 / (ratio.denominator as f64).max(1.0))
 }
 
@@ -1327,7 +1362,7 @@ fn price_text(value: impl Into<f64>) -> String {
 
 /// 8_500_000 → "8.5M" / "850万"，读表扫得快比位数精确重要。规则住在
 /// report_text，和市场分析页同一套，按界面语言选写法。
-fn compact_amount(value: u64, language: ptt_settings::UiLanguage) -> String {
+pub(super) fn compact_amount(value: u64, language: ptt_settings::UiLanguage) -> String {
     ptt_runtime::report_text::compact_units(u128::from(value), language)
 }
 

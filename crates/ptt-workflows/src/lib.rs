@@ -7,6 +7,7 @@
 //! either would guarantee they eventually disagree.
 
 mod exchange_radar;
+mod exchange_stock;
 mod focus;
 mod probe;
 mod radar;
@@ -16,6 +17,7 @@ pub use exchange_radar::{
     EXCHANGE_RADAR_POLICY_ID, ExchangeMarketHour, ExchangeRadarRequest, latest_market_hours,
     run_exchange_radar,
 };
+pub use exchange_stock::{StockSignal, StockThresholds, StockUse, stock_signal};
 pub use focus::{
     DirectedFocusPair, FocusGroup, FocusGroupDraft, FocusGroupItem, FocusPairRelation, FocusRole,
     FocusRoleCounts, FocusScope, FocusScopePolicy, FocusScopeStatus, ProbePriority,

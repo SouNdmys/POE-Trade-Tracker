@@ -3525,6 +3525,7 @@ pub struct ExchangeRow {
     /// Same game category as the export; labels belong to the UI catalogue.
     pub category: &'static str,
     pub analysis: Option<ptt_strategy::ExchangeAnalysis>,
+    pub stock_use: ptt_workflows::StockUse,
     pub value_in_anchor: Option<ptt_trade_domain::Ratio>,
     pub trend_bps_raw: Option<i64>,
     pub trend_bps_relative: Option<i64>,
@@ -3585,6 +3586,7 @@ pub struct ExchangeModel {
     pub analysis_end_day: Option<chrono::NaiveDate>,
     /// Full UTC days verified against rollup marks by the loader, not inferred from trades.
     pub analysis_complete_days: u8,
+    pub stock_thresholds: ptt_workflows::StockThresholds,
     /// 小时账本，由 loader 填（按水位缓存）。`None` = 历史视角，或探针的纯模型路径。
     pub ledger: Option<ExchangeLedgerModel>,
     /// 成交/小时列现在按哪个窗口算（`apply_exchange_window` 之后才有值）。
@@ -4250,6 +4252,7 @@ pub fn exchange_model(
         .iter()
         .map(|asset| ExchangeRow {
             asset_id: asset.asset_id.clone(),
+            stock_use: crate::exchange_stock::stock_use(game, &asset.asset_id, tuning),
             category: categories.get(&asset.asset_id).copied().unwrap_or("other"),
             analysis: analysis_end_day
                 .map(|end| ptt_strategy::exchange_analysis(asset, end, as_of.is_some())),
@@ -4323,6 +4326,7 @@ pub fn exchange_model(
 
     Ok(ExchangeModel {
         league: league.to_owned(),
+        stock_thresholds: crate::exchange_stock::stock_thresholds(tuning, &anchor),
         anchor_asset_id: anchor,
         coverage_percent: if total_rows == 0 {
             100
@@ -4489,17 +4493,61 @@ pub fn render_exchange_analysis(
             crate::report_text::signed_percent_from_basis_points,
         )
     };
+    let now_hour = Utc::now().timestamp().div_euclid(3600) * 3600 - 3600;
+    let signal = |row: &ExchangeRow, analysis: &ptt_strategy::ExchangeAnalysis| {
+        ptt_workflows::stock_signal(
+            analysis,
+            row.stock_use,
+            &model.stock_thresholds,
+            model.analysis_complete_days,
+            now_hour,
+        )
+    };
     let mut rows: Vec<_> = model
         .rows
         .iter()
+        .filter(|row| row.stock_use != ptt_workflows::StockUse::Other)
         .filter_map(|row| row.analysis.as_ref().map(|analysis| (row, analysis)))
+        .filter(|(_, analysis)| {
+            model
+                .stock_thresholds
+                .minimum_price
+                .as_ref()
+                .is_none_or(|floor| {
+                    analysis
+                        .current
+                        .as_ref()
+                        .is_some_and(|value| value.compare_value(floor).is_ge())
+                })
+        })
         .collect();
-    rows.sort_by_key(|(_, analysis)| analysis.vs_mean_bps.unwrap_or(i64::MAX));
+    rows.sort_by_key(|(row, analysis)| {
+        (
+            signal(row, analysis),
+            analysis.vs_mean_bps.unwrap_or(i64::MAX),
+        )
+    });
+    lines.push(format!(
+        "{}: {} {} | {}: {}% | {}: {} | {}: {}/{}",
+        pick(language, "minimum unit price", "最低单价"),
+        price(model.stock_thresholds.minimum_price.as_ref()),
+        model.anchor_asset_id,
+        pick(language, "minimum discount", "最低折价"),
+        model.stock_thresholds.discount_bps / 100,
+        pick(language, "minimum daily units", "最低日均件数"),
+        model.stock_thresholds.minimum_daily_units,
+        pick(language, "candidates / observations", "候选 / 观察"),
+        rows.iter()
+            .filter(|(row, analysis)| signal(row, analysis) == ptt_workflows::StockSignal::Observe)
+            .count(),
+        rows.len()
+    ));
     for (row, analysis) in rows.into_iter().take(top) {
         lines.push(format!(
-            "{} [{}] | {} {} | {} ≈{} / {} | {} {} / {} | {} {} | {} {} | {}/7 | {} {}",
+            "{} [{}] {} | {} {} | {} ≈{} / {} | {} {} / {} | {} {} | {} {} | {}/7 | {} {}",
             row.asset_id,
             row.category,
+            crate::report_text::stock_signal(language, signal(row, analysis)),
             pick(language, "price", "价格"),
             price(analysis.current.as_ref()),
             pick(language, "7d mean/median", "7日均价/中位"),

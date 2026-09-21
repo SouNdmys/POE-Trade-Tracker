@@ -390,6 +390,11 @@ pub struct AppShell {
     /// 交易所页选中的通货（明细栏画它的小时账本）。
     pub(crate) exchange_selected: Option<String>,
     pub(crate) exchange_category: Option<&'static str>,
+    pub(crate) exchange_analysis_view: bool,
+    pub(crate) exchange_stock_only: bool,
+    pub(crate) exchange_candidates_only: bool,
+    pub(crate) exchange_analysis_synced: Option<(ptt_core::Game, String)>,
+    pub(crate) exchange_analysis_invalid: bool,
     /// 交易所页的时段档位（明细栏曲线与表格排序共用）。
     pub(crate) exchange_range: ExchangeRange,
     /// 明细栏是按小时铺开还是按一天里的时段汇总。
@@ -457,6 +462,7 @@ pub struct AppShell {
     /// 交易所页"截至哪天看"的日期框（YYYY-MM-DD；空 = 现在）。
     pub(crate) exchange_as_of_input: gpui::Entity<gpui_component::input::InputState>,
     pub(crate) exchange_search_input: gpui::Entity<gpui_component::input::InputState>,
+    pub(crate) exchange_analysis_inputs: [gpui::Entity<gpui_component::input::InputState>; 3],
     /// The season boundary date box (YYYY-MM-DD; empty = right now). One box
     /// serves both "start on this date" and "ended on this date".
     pub(crate) season_date_input: gpui::Entity<gpui_component::input::InputState>,
@@ -811,6 +817,9 @@ impl AppShell {
             })
         };
         let exchange_search_input = cx.new(|cx| gpui_component::input::InputState::new(window, cx));
+        let exchange_analysis_inputs = std::array::from_fn(|_| {
+            cx.new(|cx| gpui_component::input::InputState::new(window, cx))
+        });
         cx.subscribe(
             &exchange_search_input,
             |this: &mut AppShell, _, event, cx| {
@@ -885,6 +894,7 @@ impl AppShell {
             exchange_trend_synced: (0, 0),
             exchange_as_of_input,
             exchange_search_input,
+            exchange_analysis_inputs,
             season_date_input,
             season_info: None,
             season_info_loading: false,
@@ -936,6 +946,11 @@ impl AppShell {
             analytics_selected: None,
             exchange_selected: None,
             exchange_category: None,
+            exchange_analysis_view: false,
+            exchange_stock_only: true,
+            exchange_candidates_only: false,
+            exchange_analysis_synced: None,
+            exchange_analysis_invalid: false,
             exchange_range: ExchangeRange::Hours24,
             exchange_hour_of_day: false,
             exchange_hover: None,
@@ -2358,6 +2373,8 @@ impl Render for AppShell {
         self.sync_convert_selects(window, cx);
         #[cfg(windows)]
         self.sync_exchange_trend_select(window, cx);
+        #[cfg(windows)]
+        self.sync_exchange_analysis_inputs(window, cx);
         #[cfg(windows)]
         self.sync_exchange_league_select(window, cx);
         let text = self.text();

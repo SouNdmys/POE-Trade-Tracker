@@ -10,6 +10,7 @@
 pub mod analysis;
 pub mod exchange_export;
 pub mod exchange_rollup;
+pub mod exchange_stock;
 #[cfg(windows)]
 pub mod live;
 #[cfg(windows)]
@@ -54,6 +55,7 @@ pub mod domain {
     pub use ptt_workflows::{
         FocusCoverage, FocusCoverageStatus, FocusRole, FocusScopeStatus, ProbeCandidate,
         ProbePriority, ProbeReason, RadarDiagnostics, RadarItem, RadarItemKind, RadarReason,
+        StockSignal, StockThresholds, StockUse, stock_signal,
     };
 }
 

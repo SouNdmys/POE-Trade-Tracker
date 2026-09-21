@@ -544,6 +544,13 @@ impl Default for AnalyticsTuning {
 /// OCR 侧的 "live-league" 常量不动，两个世界只靠 game + 小时时间戳对账。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExchangeTuning {
+    /// A price floor is a quantity in a particular currency, not a unit-free number.
+    #[serde(default = "default_exchange_analysis_min_prices")]
+    pub analysis_min_prices: BTreeMap<String, String>,
+    #[serde(default = "default_exchange_analysis_discount")]
+    pub analysis_discount_bps: u32,
+    #[serde(default = "default_exchange_analysis_units")]
+    pub analysis_min_daily_units: u64,
     /// GGG 的联赛英文名（如 "Runes of Aldur"）。**空字符串 = 不抓取**——
     /// 这是总开关。换赛季改这里，新联赛的水位自动从零开始回补。
     #[serde(default)]
@@ -574,6 +581,16 @@ pub struct ExchangeTuning {
     pub leagues_seen: Vec<String>,
 }
 
+fn default_exchange_analysis_min_prices() -> BTreeMap<String, String> {
+    BTreeMap::from([("divine-orb".to_owned(), "1".to_owned())])
+}
+fn default_exchange_analysis_discount() -> u32 {
+    1_000
+}
+fn default_exchange_analysis_units() -> u64 {
+    100
+}
+
 fn default_exchange_backfill_days() -> u64 {
     14
 }
@@ -587,6 +604,9 @@ fn default_exchange_trend_days() -> u64 {
 impl Default for ExchangeTuning {
     fn default() -> Self {
         Self {
+            analysis_min_prices: default_exchange_analysis_min_prices(),
+            analysis_discount_bps: default_exchange_analysis_discount(),
+            analysis_min_daily_units: default_exchange_analysis_units(),
             league: String::new(),
             backfill_days: default_exchange_backfill_days(),
             hour_retention_days: default_exchange_hour_retention_days(),
@@ -594,6 +614,34 @@ impl Default for ExchangeTuning {
             as_of_day: String::new(),
             leagues_seen: Vec::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod exchange_analysis_settings_tests {
+    use super::*;
+
+    #[test]
+    fn old_settings_gain_defaults_and_anchor_specific_floors_survive_a_round_trip() {
+        let mut settings: ExchangeTuning =
+            serde_json::from_str(r#"{"league":"test","trend_days":3}"#).unwrap();
+        assert_eq!(
+            settings
+                .analysis_min_prices
+                .get("divine-orb")
+                .map(String::as_str),
+            Some("1")
+        );
+        assert!(!settings.analysis_min_prices.contains_key("exalted-orb"));
+        settings
+            .analysis_min_prices
+            .insert("exalted-orb".into(), "500".into());
+        let restored: ExchangeTuning =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(settings, restored);
+        assert_eq!(restored.trend_days, 3);
+        assert_eq!(restored.analysis_discount_bps, 1_000);
+        assert_eq!(restored.analysis_min_daily_units, 100);
     }
 }
 

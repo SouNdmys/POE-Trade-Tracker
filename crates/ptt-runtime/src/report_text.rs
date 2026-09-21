@@ -1209,6 +1209,23 @@ fn report_pairs() -> Vec<(&'static str, &'static str, &'static str)> {
 /// A local helper rather than a two-instance catalogue struct: these are
 /// per-variant matches, so the pairing is already stated at each arm and a
 /// struct would only move it somewhere the match cannot check.
+pub fn stock_signal(language: UiLanguage, signal: ptt_workflows::StockSignal) -> &'static str {
+    use ptt_workflows::StockSignal;
+    match signal {
+        StockSignal::Observe => pick(language, "worth checking", "值得核验"),
+        StockSignal::StillFalling => pick(language, "still falling", "仍在下跌"),
+        StockSignal::WeakActivity => pick(language, "weak activity", "成交不足或缩量"),
+        StockSignal::MeanOnly => pick(language, "mean only: inspect spike", "仅均价折让，检查尖峰"),
+        StockSignal::NoDiscount => pick(language, "discount insufficient", "折价未达门槛"),
+        StockSignal::Converted => pick(language, "converted price: verify", "含换算价，需核验"),
+        StockSignal::Stale => pick(language, "price too old", "价格已过时"),
+        StockSignal::MissingData => pick(language, "incomplete evidence", "数据不足"),
+        StockSignal::OutOfScope => pick(language, "outside shortlist", "用途不在清单"),
+        StockSignal::BelowFloor => pick(language, "below price floor", "单价低于下限"),
+        StockSignal::SetMinimum => pick(language, "set anchor price floor", "请设置该锚下限"),
+    }
+}
+
 pub(crate) const fn pick(
     language: UiLanguage,
     english: &'static str,
