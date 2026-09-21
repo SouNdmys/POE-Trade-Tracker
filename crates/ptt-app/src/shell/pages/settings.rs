@@ -870,6 +870,10 @@ impl AppShell {
         if self.settings.active_profile == profile {
             return;
         }
+        if self.settings.active_profile.game != profile.game {
+            self.exchange_category = None;
+            self.exchange_selected = None;
+        }
         self.settings.active_profile = profile;
         // 换了游戏,报表和赛季面板显示的就都是上一个游戏的了——立刻作废,
         // 不然要等到下一次 stale 触发之前一直张冠李戴。

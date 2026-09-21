@@ -22,6 +22,16 @@ use crate::ui::{
 /// 滚动列表也设个上限：尾巴里是每小时几笔的冷门，画六百行 div 换不来信息。
 const ROW_LIMIT: usize = 200;
 
+/// Filter the whole result before the rendering cap, so quiet assets remain reachable.
+fn category_rows<'a>(
+    rows: &'a [ptt_runtime::reports::ExchangeRow],
+    category: Option<&str>,
+) -> Vec<&'a ptt_runtime::reports::ExchangeRow> {
+    rows.iter()
+        .filter(|row| category.is_none_or(|category| row.category == category))
+        .collect()
+}
+
 // （曾经是一张 1/2/3/…/17/21/25/45 的档位表——六测吐槽档位缝像抽奖，
 // 而下拉自带搜索，长列表不碍事，于是换成 1..=数据天数 的完整列表。）
 
@@ -440,7 +450,11 @@ impl AppShell {
                 text.exchange_no_data
             }));
         }
-        for row in model.rows.iter().take(ROW_LIMIT) {
+        let filtered = category_rows(&model.rows, self.exchange_category);
+        if filtered.is_empty() && !model.rows.is_empty() {
+            rows = rows.child(empty_state(text.exchange_filtered_empty));
+        }
+        for row in filtered.iter().take(ROW_LIMIT) {
             let name = self.display_name(row.asset_id.as_str());
             let value = row
                 .value_in_anchor
@@ -553,11 +567,68 @@ impl AppShell {
                     .flex_col()
                     .overflow_hidden()
                     .child(head)
+                    .child(self.exchange_category_row(&model, cx))
                     .child(range_row)
                     .child(header)
                     .child(scrollable(rows, "exchange-rows")),
             )
             .child(detail)
+    }
+
+    fn exchange_category_row(
+        &self,
+        model: &ptt_runtime::reports::ExchangeModel,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let text = self.text();
+        let mut categories = vec![None];
+        categories.extend(
+            ptt_exchange_history::mapping::category_order(self.settings.active_profile.game)
+                .iter()
+                .copied()
+                .map(Some),
+        );
+        if model.rows.iter().any(|row| row.category == "other") {
+            categories.push(Some("other"));
+        }
+        let mut bar = div().px_3().pb_1().h_flex().flex_wrap().gap_1();
+        for category in categories {
+            let count = category_rows(&model.rows, category).len();
+            let label = category.map_or(text.exchange_category_all, |slug| {
+                crate::i18n::exchange_category(text, slug)
+            });
+            let selected = self.exchange_category == category;
+            bar = bar.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "exchange-category-{}",
+                        category.unwrap_or("all")
+                    )))
+                    .px_2()
+                    .py_1()
+                    .text_size(fs(FS_10_5))
+                    .cursor_pointer()
+                    .text_color(c(if selected { ACCENT_TEXT } else { TEXT_META }))
+                    .when(selected, |item| item.bg(c(SELECTED)))
+                    .hover(|style| style.bg(c(HOVER)))
+                    .child(format!("{label} {count}"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.exchange_category = category;
+                        this.exchange_selected = None;
+                        this.exchange_hover = None;
+                        cx.notify();
+                    })),
+            );
+        }
+        let count = category_rows(&model.rows, self.exchange_category).len();
+        bar.child(
+            mono(ptt_runtime::report_text::fill(
+                text.exchange_filtered_count,
+                &[&count.min(ROW_LIMIT).to_string(), &count.to_string()],
+            ))
+            .text_size(fs(FS_10_5))
+            .text_color(c(TEXT_META)),
+        )
     }
 
     /// 时段档位条：24h / 3d / 7d / 账本全长。当前档金字 + 2px 金下划线，

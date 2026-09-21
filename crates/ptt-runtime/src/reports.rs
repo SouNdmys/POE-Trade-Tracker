@@ -3522,6 +3522,8 @@ fn analytics_thresholds_from(tuning: &MarketTuning) -> Option<ptt_strategy::Anal
 #[derive(Clone, Debug)]
 pub struct ExchangeRow {
     pub asset_id: MarketAssetId,
+    /// Same game category as the export; labels belong to the UI catalogue.
+    pub category: &'static str,
     pub value_in_anchor: Option<ptt_trade_domain::Ratio>,
     pub trend_bps_raw: Option<i64>,
     pub trend_bps_relative: Option<i64>,
@@ -4228,11 +4230,22 @@ pub fn exchange_model(
         .filter_map(|slug| crate::live::domain_asset_id(slug).ok())
         .collect();
 
+    let categories: BTreeMap<MarketAssetId, &'static str> =
+        ptt_exchange_history::mapping::categories(game)
+            .map_err(|error| format!("categories: {error}"))?
+            .into_iter()
+            .filter_map(|(id, category)| {
+                crate::live::domain_asset_id(&id)
+                    .ok()
+                    .map(|id| (id, category))
+            })
+            .collect();
     let rows: Vec<ExchangeRow> = pulse
         .assets
         .iter()
         .map(|asset| ExchangeRow {
             asset_id: asset.asset_id.clone(),
+            category: categories.get(&asset.asset_id).copied().unwrap_or("other"),
             value_in_anchor: asset.value_in_anchor.clone(),
             trend_bps_raw: asset.trend_bps_raw,
             trend_bps_relative: asset.trend_bps_relative,

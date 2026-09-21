@@ -95,6 +95,46 @@ pub fn categories(game: Game) -> Result<BTreeMap<String, &'static str>, serde_js
         .collect())
 }
 
+/// Keep the game's tabs together instead of alphabetising translated labels.
+pub fn category_order(game: Game) -> &'static [&'static str] {
+    match game {
+        Game::Poe2 => &[
+            "currency",
+            "fragment",
+            "essence",
+            "rune",
+            "soul_core",
+            "gem",
+            "uncut_gem",
+            "idol",
+            "ritual",
+            "expedition",
+            "delirium",
+            "breach",
+            "abyss",
+            "temple",
+        ],
+        Game::Poe1 => &[
+            "allflame",
+            "catalysts",
+            "currency",
+            "delirium",
+            "delve",
+            "divination-cards",
+            "essences",
+            "expedition",
+            "fragments",
+            "harvest",
+            "legion",
+            "oils",
+            "omens",
+            "runegrafts",
+            "scarabs",
+            "tattoos",
+        ],
+    }
+}
+
 /// 游戏内分类标签 → 英文 slug。认不出的标签归 "other"，单测锁住"没有一条
 /// 落进 other"——新分类出现时是这里先响，不是导出文件里悄悄多一列问号。
 /// POE1 的标签已经是 slug，这里只是把它钉成 `'static`，顺便挡住拼错的。
@@ -142,6 +182,18 @@ pub fn category_slug(game: Game, label: &str) -> &'static str {
 #[cfg(test)]
 mod category_tests {
     use super::*;
+
+    #[test]
+    fn category_tabs_cover_both_catalogues_without_duplicates() {
+        for game in [Game::Poe1, Game::Poe2] {
+            let order = category_order(game);
+            let tabs: std::collections::BTreeSet<_> = order.iter().copied().collect();
+            let used: std::collections::BTreeSet<_> =
+                categories(game).unwrap().into_values().collect();
+            assert_eq!(tabs.len(), order.len(), "duplicate tab: {game:?}");
+            assert_eq!(tabs, used, "unreachable category: {game:?}");
+        }
+    }
 
     fn games() -> [(Game, &'static ptt_catalog::Catalog, &'static str); 2] {
         [

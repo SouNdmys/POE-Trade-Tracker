@@ -389,6 +389,7 @@ pub struct AppShell {
     pub(crate) analytics_selected: Option<String>,
     /// 交易所页选中的通货（明细栏画它的小时账本）。
     pub(crate) exchange_selected: Option<String>,
+    pub(crate) exchange_category: Option<&'static str>,
     /// 交易所页的时段档位（明细栏曲线与表格排序共用）。
     pub(crate) exchange_range: ExchangeRange,
     /// 明细栏是按小时铺开还是按一天里的时段汇总。
@@ -920,6 +921,7 @@ impl AppShell {
             report_pair: None,
             analytics_selected: None,
             exchange_selected: None,
+            exchange_category: None,
             exchange_range: ExchangeRange::Hours24,
             exchange_hour_of_day: false,
             exchange_hover: None,
