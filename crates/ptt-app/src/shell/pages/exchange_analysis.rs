@@ -475,6 +475,25 @@ impl AppShell {
             ))
             .child(kv_row(text.analysis_price_time, &price_time))
             .child(kv_row(
+                text.analysis_pricing_units,
+                &analysis
+                    .pricing_sample
+                    .map_or_else(|| "–".into(), |sample| sample.units.to_string()),
+            ))
+            .child(kv_row(
+                text.analysis_pricing_anchor,
+                &analysis.pricing_sample.map_or_else(
+                    || "–".into(),
+                    |sample| {
+                        format!(
+                            "{} {}",
+                            sample.anchor_units,
+                            self.display_name(model.anchor_asset_id.as_str())
+                        )
+                    },
+                ),
+            ))
+            .child(kv_row(
                 text.analysis_source,
                 &analysis
                     .price_source
@@ -522,7 +541,7 @@ impl AppShell {
                 &format!("{}/7 · {}", analysis.days.len(), analysis.bridged_days),
             ))
             .child(
-                mono(text.analysis_daily)
+                mono(text.analysis_daily_samples)
                     .text_size(fs(FS_10_5))
                     .text_color(c(TEXT_META)),
             );
@@ -536,15 +555,38 @@ impl AppShell {
                     || "– · –".into(),
                     |point| {
                         format!(
-                            "{} · {} · {}",
+                            "{} · {} / {} · {}",
                             ratio_text(&point.value),
                             compact_amount(point.units, self.language()),
+                            point.pricing_sample.map_or_else(
+                                || "–".into(),
+                                |sample| ptt_runtime::report_text::compact_units(
+                                    sample.units,
+                                    self.language()
+                                )
+                            ),
                             source(&point.source)
                         )
                     },
                 );
             body = body.child(kv_row(&day.format("%m-%d").to_string(), &line));
         }
+        body = body.child(
+            mono(ptt_runtime::report_text::fill(
+                text.analysis_pricing_rule,
+                &[
+                    &ptt_runtime::domain::MIN_DAILY_PRICING_UNITS.to_string(),
+                    &if analysis.historical {
+                        ptt_runtime::domain::MIN_DAILY_PRICING_UNITS
+                    } else {
+                        ptt_runtime::domain::MIN_HOURLY_PRICING_UNITS
+                    }
+                    .to_string(),
+                ],
+            ))
+            .text_size(fs(FS_10_5))
+            .text_color(c(TEXT_META)),
+        );
         body = body.child(
             mono(ptt_runtime::report_text::fill(
                 text.analysis_rules,

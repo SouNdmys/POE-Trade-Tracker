@@ -55,6 +55,7 @@ pub struct ExchangeAssetPulse {
     pub daily_history: Vec<ExchangeDayPoint>,
     pub latest_price_hour: Option<i64>,
     pub latest_price_source: Option<ExchangePriceSource>,
+    pub latest_pricing_sample: Option<ExchangePricingSample>,
     pub trend_bps_raw: Option<i64>,
     /// 扣掉市场中位漂移之后的趋势。赛季末实测漂移 +794bps/周——
     /// 不扣的话满屏都是假升值。
@@ -94,6 +95,14 @@ pub struct ExchangeDayPoint {
     /// Actual traded units across pairs, not anchor turnover and not consumption.
     pub units: u64,
     pub source: ExchangePriceSource,
+    pub pricing_sample: Option<ExchangePricingSample>,
+}
+
+/// Only the direct trades used to compute this price; other pairs cannot make it thicker.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ExchangePricingSample {
+    pub units: u128,
+    pub anchor_units: u128,
 }
 
 #[derive(Clone, Debug)]
@@ -332,6 +341,10 @@ pub fn exchange_pulse(
             ExchangeAssetPulse {
                 value_in_anchor: fold.latest_value(),
                 latest_price_hour: fold.value_by_hour.last_key_value().map(|(hour, _)| *hour),
+                latest_pricing_sample: fold
+                    .value_by_hour
+                    .last_key_value()
+                    .and_then(|(hour, _)| fold.pricing_samples.get(hour).copied()),
                 latest_price_source: fold
                     .value_by_hour
                     .last_key_value()
@@ -345,6 +358,16 @@ pub fn exchange_pulse(
                         value: value.clone(),
                         units: day_units.get(&(asset_id, *day)).copied().unwrap_or(0),
                         source: source_by_day[&(asset_id, *day)].clone(),
+                        pricing_sample: direct_by_day
+                            .get(day)
+                            .and_then(|assets| assets.get(asset_id))
+                            .filter(|_| {
+                                source_by_day[&(asset_id, *day)] == ExchangePriceSource::Direct
+                            })
+                            .map(|(quote, own)| ExchangePricingSample {
+                                units: *own,
+                                anchor_units: *quote,
+                            }),
                     })
                     .collect(),
                 value_by_day: value_by_day
@@ -573,6 +596,7 @@ pub fn peak_window(profile: &[u64; 24]) -> Option<(u8, u8)> {
 #[derive(Default)]
 struct HourFold {
     value_by_hour: BTreeMap<i64, (Ratio, u128, ExchangePriceSource)>,
+    pricing_samples: BTreeMap<i64, ExchangePricingSample>,
     anchor_volume_by_hour: BTreeMap<i64, u128>,
     depth_sum: u128,
     depth_samples: u64,
@@ -671,6 +695,19 @@ fn fold_hours<'a>(hour_stats: &'a [ExchangePairHour], anchor: &MarketAssetId) ->
                 }
             };
             let fold = folds.entry(asset).or_default();
+            if source == ExchangePriceSource::Direct
+                && let Some((quote, own)) = direct_by_hour
+                    .get(&stat.hour_ts)
+                    .and_then(|assets| assets.get(asset))
+            {
+                fold.pricing_samples.insert(
+                    stat.hour_ts,
+                    ExchangePricingSample {
+                        units: *own,
+                        anchor_units: *quote,
+                    },
+                );
+            }
             let traded_anchor = anchor_value(u128::from(own), &value);
             *fold.anchor_volume_by_hour.entry(stat.hour_ts).or_insert(0) += traded_anchor;
             *fold.partner_volume.entry(partner.clone()).or_insert(0) += traded_anchor;
@@ -994,6 +1031,8 @@ mod bridge_selection_tests {
                 );
                 assert_eq!(target.value_by_day, vec![(day, expected)], "daily {anchor}");
                 assert_eq!(target.daily_history[0].units, 110);
+                assert_eq!(target.daily_history[0].pricing_sample, None);
+                assert_eq!(target.latest_pricing_sample, None);
                 assert_eq!(
                     target.daily_history[0].source,
                     ExchangePriceSource::Via(asset("thick-bridge"))

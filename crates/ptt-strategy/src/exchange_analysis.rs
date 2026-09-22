@@ -4,7 +4,9 @@
 use chrono::{Days, NaiveDate};
 use ptt_trade_domain::Ratio;
 
-use crate::exchange_pulse::{ExchangeAssetPulse, ExchangeDayPoint, ExchangePriceSource};
+use crate::exchange_pulse::{
+    ExchangeAssetPulse, ExchangeDayPoint, ExchangePriceSource, ExchangePricingSample,
+};
 use crate::market_analytics::bps_between;
 
 #[derive(Clone, Debug)]
@@ -16,6 +18,7 @@ pub struct ExchangeAnalysis {
     pub current: Option<Ratio>,
     pub price_hour: Option<i64>,
     pub price_source: Option<ExchangePriceSource>,
+    pub pricing_sample: Option<ExchangePricingSample>,
     /// Equal weight per day; rounded down by less than 1e-9 anchor units.
     /// This reference is approximate, never used as an execution rate.
     pub mean_7d: Option<Ratio>,
@@ -59,6 +62,11 @@ pub fn exchange_analysis(
         asset.latest_price_source.clone()
     };
     let mut prices: Vec<_> = days.iter().map(|point| point.value.clone()).collect();
+    let pricing_sample = if historical {
+        at(0).and_then(|point| point.pricing_sample)
+    } else {
+        asset.latest_pricing_sample
+    };
     prices.sort_by(Ratio::compare_value);
     let mean_7d = (days.len() == 7).then(|| mean_price(&prices)).flatten();
     let median_7d = (days.len() == 7).then(|| prices[3].clone());
@@ -108,6 +116,7 @@ pub fn exchange_analysis(
             asset.latest_price_hour
         },
         price_source,
+        pricing_sample,
         mean_7d,
         median_7d,
         vs_mean_bps,
@@ -232,5 +241,78 @@ mod analysis_tests {
         assert_eq!(history.vs_mean_bps, Some(0));
         assert!(history.price_hour.is_none());
         assert_eq!(history.price_source, Some(ExchangePriceSource::Direct));
+    }
+
+    #[test]
+    fn pricing_sample_tracks_the_point_and_excludes_other_pairs_and_future_days() {
+        use crate::ExchangePairHour;
+        let id = |s| MarketAssetId::try_new(s).unwrap();
+        let days: Vec<_> = [
+            (9, "quote", "target", 800, 10),
+            (9, "target", "quote", 20, 1600),
+            (9, "other", "target", 999, 999),
+            (10, "quote", "target", 9999, 1),
+        ]
+        .into_iter()
+        .map(|(offset, a, b, volume_a, volume_b)| ExchangePairDay {
+            day: day(offset),
+            asset_a: id(a),
+            asset_b: id(b),
+            volume_a,
+            volume_b,
+        })
+        .collect();
+        let hours: Vec<_> = [
+            (0, "quote", "target", 800, 10),
+            (3600, "target", "quote", 5, 400),
+            (3600, "quote", "target", 160, 2),
+            (3600, "other", "target", 999, 999),
+        ]
+        .into_iter()
+        .map(|(hour_ts, a, b, volume_a, volume_b)| ExchangePairHour {
+            hour_ts,
+            asset_a: id(a),
+            asset_b: id(b),
+            volume_a,
+            volume_b,
+            lowest_stock_a: 0,
+            highest_stock_a: 0,
+            lowest_stock_b: 0,
+            highest_stock_b: 0,
+        })
+        .collect();
+        let pulse = exchange_pulse(
+            &days,
+            &hours,
+            &id("quote"),
+            3,
+            &AnalyticsThresholds::default(),
+            None,
+        );
+        let target = pulse
+            .assets
+            .iter()
+            .find(|row| row.asset_id == id("target"))
+            .unwrap();
+        let historical = exchange_analysis(target, day(9), true);
+        assert_eq!(
+            historical.pricing_sample,
+            Some(ExchangePricingSample {
+                units: 30,
+                anchor_units: 2400
+            })
+        );
+        assert_eq!(historical.days[0].units, 1029);
+        assert_eq!(historical.current, Some(Ratio::from_parts(80, 1).unwrap()));
+        let live = exchange_analysis(target, day(9), false);
+        assert_eq!(live.price_hour, Some(3600));
+        assert_eq!(
+            live.pricing_sample,
+            Some(ExchangePricingSample {
+                units: 7,
+                anchor_units: 560
+            })
+        );
+        assert_eq!(live.current, historical.current);
     }
 }

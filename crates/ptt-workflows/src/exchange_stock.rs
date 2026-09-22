@@ -25,6 +25,7 @@ pub enum StockSignal {
     MeanOnly,
     NoDiscount,
     Converted,
+    ThinPricing,
     Stale,
     MissingData,
     OutOfScope,
@@ -60,6 +61,19 @@ pub fn stock_signal(
     if use_kind == StockUse::Other {
         return StockSignal::OutOfScope;
     }
+    if analysis.days.iter().any(|day| {
+        day.pricing_sample
+            .is_none_or(|sample| sample.units < MIN_DAILY_PRICING_UNITS)
+    }) || analysis.pricing_sample.is_none_or(|sample| {
+        sample.units
+            < if analysis.historical {
+                MIN_DAILY_PRICING_UNITS
+            } else {
+                MIN_HOURLY_PRICING_UNITS
+            }
+    }) {
+        return StockSignal::ThinPricing;
+    }
     let Some(minimum) = &thresholds.minimum_price else {
         return StockSignal::SetMinimum;
     };
@@ -92,6 +106,11 @@ pub fn stock_signal(
     }
     StockSignal::Observe
 }
+
+// These are a floor for extreme thinness, not a guarantee of reliability. The recent
+// high-value cohort had at least 432 units/day and 8/hour; a 20/hour floor would reject mirrors.
+pub const MIN_DAILY_PRICING_UNITS: u128 = 20;
+pub const MIN_HOURLY_PRICING_UNITS: u128 = 5;
 
 #[cfg(test)]
 mod stock_tests {
@@ -204,5 +223,72 @@ mod stock_tests {
             stock_signal(&data, StockUse::RepeatCrafting, &knobs, 7, 0),
             StockSignal::BelowFloor
         );
+    }
+
+    #[test]
+    fn activity_in_other_pairs_cannot_justify_a_one_unit_daily_price() {
+        let end = NaiveDate::from_ymd_opt(2026, 9, 19).unwrap();
+        let asset = |id| MarketAssetId::try_new(id).unwrap();
+        let mut days = Vec::new();
+        for offset in 0..7 {
+            days.push(ExchangePairDay {
+                day: end - Days::new(offset),
+                asset_a: asset("quote"),
+                asset_b: asset("target"),
+                volume_a: if offset < 3 { 80 } else { 100 },
+                volume_b: 1,
+            });
+            days.push(ExchangePairDay {
+                day: end - Days::new(offset),
+                asset_a: asset("other"),
+                asset_b: asset("target"),
+                volume_a: 99_900,
+                volume_b: 999,
+            });
+        }
+        let pulse = exchange_pulse(
+            &days,
+            &[],
+            &asset("quote"),
+            3,
+            &AnalyticsThresholds::default(),
+            None,
+        );
+        let target = pulse
+            .assets
+            .iter()
+            .find(|row| row.asset_id == asset("target"))
+            .unwrap();
+        let data = exchange_analysis(target, end, true);
+        assert_eq!(data.units_recent_3d, Some(3_000));
+        assert_eq!(
+            stock_signal(&data, StockUse::RepeatCrafting, &thresholds(), 7, 0),
+            StockSignal::ThinPricing,
+            "one priced unit a day is not supported by 999 units traded in a different pair"
+        );
+    }
+
+    #[test]
+    fn pricing_floors_are_inclusive_and_live_hours_have_their_own_floor() {
+        let mut data = analysis();
+        for day in &mut data.days {
+            day.pricing_sample.as_mut().unwrap().units = MIN_DAILY_PRICING_UNITS;
+        }
+        data.pricing_sample.as_mut().unwrap().units = MIN_DAILY_PRICING_UNITS;
+        let signal = |data: &ExchangeAnalysis| {
+            stock_signal(data, StockUse::Settlement, &thresholds(), 7, 3600)
+        };
+        assert_eq!(signal(&data), StockSignal::Observe);
+        data.days[0].pricing_sample.as_mut().unwrap().units -= 1;
+        assert_eq!(signal(&data), StockSignal::ThinPricing);
+        data.days[0].pricing_sample.as_mut().unwrap().units += 1;
+        data.historical = false;
+        data.price_hour = Some(3600);
+        data.pricing_sample.as_mut().unwrap().units = MIN_HOURLY_PRICING_UNITS;
+        assert_eq!(signal(&data), StockSignal::Observe);
+        data.pricing_sample.as_mut().unwrap().units -= 1;
+        assert_eq!(signal(&data), StockSignal::ThinPricing);
+        data.pricing_sample = None;
+        assert_eq!(signal(&data), StockSignal::ThinPricing);
     }
 }

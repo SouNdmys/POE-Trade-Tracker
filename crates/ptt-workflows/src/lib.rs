@@ -17,7 +17,10 @@ pub use exchange_radar::{
     EXCHANGE_RADAR_POLICY_ID, ExchangeMarketHour, ExchangeRadarRequest, latest_market_hours,
     run_exchange_radar,
 };
-pub use exchange_stock::{StockSignal, StockThresholds, StockUse, stock_signal};
+pub use exchange_stock::{
+    MIN_DAILY_PRICING_UNITS, MIN_HOURLY_PRICING_UNITS, StockSignal, StockThresholds, StockUse,
+    stock_signal,
+};
 pub use focus::{
     DirectedFocusPair, FocusGroup, FocusGroupDraft, FocusGroupItem, FocusPairRelation, FocusRole,
     FocusRoleCounts, FocusScope, FocusScopePolicy, FocusScopeStatus, ProbePriority,

@@ -26,8 +26,8 @@ pub use day_rollup::{PairDayRollup, SnapshotPairFold, build_pair_day_rollups};
 pub use exchange_analysis::{ExchangeAnalysis, exchange_analysis};
 pub use exchange_pulse::{
     ExchangeAssetPulse, ExchangeDayPoint, ExchangeHourLedger, ExchangeHourPoint, ExchangePairDay,
-    ExchangePairHour, ExchangePriceSource, ExchangePulse, exchange_hour_ledger, exchange_pulse,
-    peak_window,
+    ExchangePairHour, ExchangePriceSource, ExchangePricingSample, ExchangePulse,
+    exchange_hour_ledger, exchange_pulse, peak_window,
 };
 pub use execution_safety::{
     Actionability, ExecutionRisk, ModelCaveat, RiskAssessment, RiskThresholds, assess_path,

@@ -4564,6 +4564,18 @@ pub fn render_exchange_analysis(
             pick(language, "converted days", "换算日期"),
             analysis.bridged_days
         ));
+        lines.push(format!(
+            "  {}: {} | {}: {}",
+            pick(language, "units pricing this point", "此价格依据件数"),
+            analysis
+                .pricing_sample
+                .map_or_else(|| "-".to_owned(), |sample| sample.units.to_string()),
+            pick(language, "anchor units in pricing", "定价成交锚数量"),
+            analysis.pricing_sample.map_or_else(
+                || "-".to_owned(),
+                |sample| format!("{} {}", sample.anchor_units, model.anchor_asset_id)
+            )
+        ));
     }
     lines
 }
