@@ -56,6 +56,11 @@ fn spark_days(model: &ptt_runtime::reports::ExchangeModel) -> usize {
     (model.trend_days as usize).clamp(7, 60)
 }
 
+fn header_drift(drift: Option<i64>, analysis_view: bool) -> Option<i64> {
+    // The overview selector can be 30 days while analysis always compares three dated days.
+    drift.filter(|_| !analysis_view)
+}
+
 impl AppShell {
     #[cfg(windows)]
     pub(super) fn exchange_is_favorite(&self, id: &str) -> bool {
@@ -137,9 +142,7 @@ impl AppShell {
 
         // ---- 页头：联赛、锚、覆盖率、市场漂移 ----
         let mut head = div().p_3().flex().flex_col().gap_1();
-        let drift = model
-            .market_median_move_bps
-            .map_or_else(|| "-".to_owned(), signed_percent);
+        let drift = header_drift(model.market_median_move_bps, self.exchange_analysis_view);
         head = head.child(
             div()
                 .h_flex()
@@ -184,11 +187,13 @@ impl AppShell {
                         .text_color(c(TEXT_META)),
                     )
                 })
-                .child(
-                    mono(format!("{} {drift}", text.exchange_drift))
-                        .text_size(fs(FS_10_5))
-                        .text_color(c(TEXT_META)),
-                ),
+                .when_some(drift, |line, drift| {
+                    line.child(
+                        mono(format!("{} {}", text.exchange_drift, signed_percent(drift)))
+                            .text_size(fs(FS_10_5))
+                            .text_color(c(TEXT_META)),
+                    )
+                }),
         );
 
         // ---- 同步进度行 + 手动同步 ----
@@ -1462,6 +1467,13 @@ pub(super) fn compact_amount(value: u64, language: ptt_settings::UiLanguage) -> 
 
 #[cfg(test)]
 mod exchange_page_tests {
+    #[test]
+    fn analysis_header_does_not_reuse_the_overview_period_drift() {
+        // A 30-day overview value remains valid there, but is unrelated to the fixed 3-day analysis.
+        assert_eq!(super::header_drift(Some(4_200), false), Some(4_200));
+        assert_eq!(super::header_drift(Some(4_200), true), None);
+        assert_eq!(super::header_drift(None, false), None);
+    }
     use super::*;
 
     #[test]
