@@ -390,6 +390,7 @@ pub struct AppShell {
     /// 交易所页选中的通货（明细栏画它的小时账本）。
     pub(crate) exchange_selected: Option<String>,
     pub(crate) exchange_category: Option<&'static str>,
+    pub(crate) exchange_favorites_only: bool,
     pub(crate) exchange_analysis_view: bool,
     pub(crate) exchange_stock_only: bool,
     pub(crate) exchange_candidates_only: bool,
@@ -946,6 +947,7 @@ impl AppShell {
             analytics_selected: None,
             exchange_selected: None,
             exchange_category: None,
+            exchange_favorites_only: false,
             exchange_analysis_view: false,
             exchange_stock_only: true,
             exchange_candidates_only: false,

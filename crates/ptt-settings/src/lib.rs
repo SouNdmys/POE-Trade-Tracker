@@ -544,6 +544,9 @@ impl Default for AnalyticsTuning {
 /// OCR 侧的 "live-league" 常量不动，两个世界只靠 game + 小时时间戳对账。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExchangeTuning {
+    /// Personal bookmarks do not change routing roles or depend on a price snapshot.
+    #[serde(default)]
+    pub favorite_assets: std::collections::BTreeSet<String>,
     /// A price floor is a quantity in a particular currency, not a unit-free number.
     #[serde(default = "default_exchange_analysis_min_prices")]
     pub analysis_min_prices: BTreeMap<String, String>,
@@ -604,6 +607,7 @@ fn default_exchange_trend_days() -> u64 {
 impl Default for ExchangeTuning {
     fn default() -> Self {
         Self {
+            favorite_assets: Default::default(),
             analysis_min_prices: default_exchange_analysis_min_prices(),
             analysis_discount_bps: default_exchange_analysis_discount(),
             analysis_min_daily_units: default_exchange_analysis_units(),
@@ -614,6 +618,59 @@ impl Default for ExchangeTuning {
             as_of_day: String::new(),
             leagues_seen: Vec::new(),
         }
+    }
+}
+
+impl ExchangeTuning {
+    pub fn is_favorite(&self, asset: &str) -> bool {
+        self.favorite_assets.contains(&asset.replace('_', "-"))
+    }
+
+    pub fn toggle_favorite(&mut self, asset: &str) -> bool {
+        let asset = asset.replace('_', "-");
+        if self.favorite_assets.remove(&asset) {
+            false
+        } else {
+            self.favorite_assets.insert(asset);
+            true
+        }
+    }
+}
+
+#[cfg(test)]
+mod exchange_favorite_tests {
+    use super::*;
+
+    #[test]
+    fn bookmarks_survive_settings_roundtrip_and_do_not_change_roles_or_other_games() {
+        let mut settings = AppSettings::default();
+        let roles = settings.market_tuning(Game::Poe2);
+        let tuning = settings.market_tuning_mut(Game::Poe2);
+        assert!(tuning.exchange.toggle_favorite("divine_orb"));
+        tuning.anchor_asset = Some("chaos-orb".into());
+        tuning.exchange.league = "Next league".into();
+        let saved = serde_json::to_vec(&settings).unwrap();
+        let restored: AppSettings = serde_json::from_slice(&saved).unwrap();
+        let tuning = restored.market_tuning(Game::Poe2);
+        assert!(tuning.exchange.is_favorite("divine-orb"));
+        assert!(
+            restored
+                .market_tuning(Game::Poe1)
+                .exchange
+                .favorite_assets
+                .is_empty()
+        );
+        assert_eq!(tuning.focus_assets, roles.focus_assets);
+        assert_eq!(tuning.bridge_assets, roles.bridge_assets);
+        assert_eq!(tuning.watch_only_assets, roles.watch_only_assets);
+        assert!(
+            !settings
+                .market_tuning_mut(Game::Poe2)
+                .exchange
+                .toggle_favorite("divine-orb")
+        );
+        let legacy: ExchangeTuning = serde_json::from_str("{}").unwrap();
+        assert!(legacy.favorite_assets.is_empty());
     }
 }
 

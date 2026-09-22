@@ -29,10 +29,12 @@ fn filtered_rows<'a>(
     category: Option<&str>,
     search: &crate::names::ExchangeSearch,
     query: &str,
+    favorites: Option<&ptt_settings::ExchangeTuning>,
 ) -> Vec<&'a ptt_runtime::reports::ExchangeRow> {
     rows.iter()
         .filter(|row| category.is_none_or(|category| row.category == category))
         .filter(|row| search.matches(row.asset_id.as_str(), query))
+        .filter(|row| favorites.is_none_or(|tuning| tuning.is_favorite(row.asset_id.as_str())))
         .collect()
 }
 
@@ -55,6 +57,65 @@ fn spark_days(model: &ptt_runtime::reports::ExchangeModel) -> usize {
 }
 
 impl AppShell {
+    #[cfg(windows)]
+    pub(super) fn exchange_is_favorite(&self, id: &str) -> bool {
+        self.settings
+            .market
+            .get(self.settings.active_profile.game.as_str())
+            .is_some_and(|tuning| tuning.exchange.is_favorite(id))
+    }
+
+    #[cfg(windows)]
+    pub(super) fn exchange_asset_label(&self, id: &str) -> gpui::Div {
+        div()
+            .h_flex()
+            .items_center()
+            .gap_1()
+            .min_w(px(0.))
+            .child(mono(self.display_name(id)).text_size(fs(FS_11_5)))
+            .when(self.exchange_is_favorite(id), |line| {
+                line.child(mono("★").text_color(c(FAVORITE_GOLD)))
+            })
+    }
+
+    #[cfg(windows)]
+    pub(super) fn exchange_detail_panel(&self, id: &str, cx: &mut Context<Self>) -> gpui::Div {
+        let text = self.text();
+        let asset = id.to_owned();
+        detail_panel(&self.display_name(id)).child(
+            div().px_3().pt_2().child(
+                button(
+                    "exchange-favorite-toggle",
+                    LedgerButton::Quiet,
+                    if self.exchange_is_favorite(id) {
+                        text.exchange_favorite_remove
+                    } else {
+                        text.exchange_favorite_add
+                    },
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let mut settings = this.settings.clone();
+                    let favorite = settings
+                        .market_tuning_mut(settings.active_profile.game)
+                        .exchange
+                        .toggle_favorite(&asset);
+                    match this.settings_store.save(&settings) {
+                        Ok(()) => {
+                            this.settings = settings;
+                            if this.exchange_favorites_only && !favorite {
+                                this.exchange_selected = None;
+                                this.exchange_hover = None;
+                            }
+                        }
+                        Err(error) => this.push_log(format!("settings save failed: {error}")),
+                    }
+                    cx.notify();
+                })),
+            ),
+        )
+    }
+
     /// The Exchange page.
     #[cfg(windows)]
     pub(crate) fn render_exchange(&mut self, cx: &mut Context<Self>) -> gpui::Div {
@@ -463,12 +524,18 @@ impl AppShell {
                 text.exchange_no_data
             }));
         }
-        let filtered = filtered_rows(&model.rows, self.exchange_category, search, &query);
+        let tuning = self.settings_tuning();
+        let filtered = filtered_rows(
+            &model.rows,
+            self.exchange_category,
+            search,
+            &query,
+            self.exchange_favorites_only.then_some(&tuning.exchange),
+        );
         if filtered.is_empty() && !model.rows.is_empty() {
             rows = rows.child(empty_state(text.exchange_filtered_empty));
         }
         for row in filtered.iter().take(ROW_LIMIT) {
-            let name = self.display_name(row.asset_id.as_str());
             let value = row
                 .value_in_anchor
                 .as_ref()
@@ -516,7 +583,7 @@ impl AppShell {
                         .h_flex()
                         .items_center()
                         .gap_1()
-                        .child(mono(name).text_size(fs(FS_11_5)))
+                        .child(self.exchange_asset_label(row.asset_id.as_str()))
                         // 关注中的通货：金点——一眼看出哪些是自己的。
                         .when(row.tracked, |cell| {
                             cell.child(
@@ -609,10 +676,17 @@ impl AppShell {
         }
         let mut bar = div().px_3().pb_1().h_flex().flex_wrap().gap_1();
         let search = crate::names::exchange_search(self.settings.active_profile.game);
+        let tuning = self.settings_tuning();
         let scoped = if self.exchange_analysis_view {
             self.exchange_stock_rows(model, cx)
         } else {
-            filtered_rows(&model.rows, None, search, query)
+            filtered_rows(
+                &model.rows,
+                None,
+                search,
+                query,
+                self.exchange_favorites_only.then_some(&tuning.exchange),
+            )
         };
         let count_in = |category: Option<&str>| {
             scoped
@@ -709,6 +783,24 @@ impl AppShell {
                     cx.notify();
                 })),
             )
+            .child(
+                button(
+                    "exchange-favorites-only",
+                    LedgerButton::Quiet,
+                    if self.exchange_favorites_only {
+                        text.exchange_favorites_only
+                    } else {
+                        text.exchange_favorites_all
+                    },
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.exchange_favorites_only = !this.exchange_favorites_only;
+                    this.exchange_selected = None;
+                    this.exchange_hover = None;
+                    cx.notify();
+                })),
+            )
     }
 
     /// 时段档位条：24h / 3d / 7d / 账本全长。当前档金字 + 2px 金下划线，
@@ -756,6 +848,7 @@ impl AppShell {
     /// 右侧明细栏：选中通货的小时账本——最新小时价、窗口成交额、价格线、
     /// 成交柱，或者按一天里的时段汇总。行高固定、不做行内展开是硬约束，
     /// 细节只能在这里。
+    #[cfg(windows)]
     fn exchange_detail(
         &self,
         model: &ptt_runtime::reports::ExchangeModel,
@@ -773,9 +866,9 @@ impl AppShell {
         else {
             return div().w(px(0.)).flex_none();
         };
-        let title = self.display_name(selected);
         let Some(ledger_model) = &model.ledger else {
-            return detail_panel(&title)
+            return self
+                .exchange_detail_panel(selected, cx)
                 .child(div().p_3().child(empty_state(text.exchange_detail_none)));
         };
         let ledger = &ledger_model.ledger;
@@ -984,7 +1077,8 @@ impl AppShell {
                 .text_color(c(TEXT_META)),
             );
         }
-        detail_panel(&title).child(scrollable(body, "exchange-detail"))
+        self.exchange_detail_panel(selected, cx)
+            .child(scrollable(body, "exchange-detail"))
     }
 
     /// 把这个联赛的全部日线导成 CSV + JSON——先弹系统的选文件夹对话框
@@ -1425,5 +1519,53 @@ mod exchange_page_tests {
         assert_eq!(signed_percent(99_901), ">+999%");
         assert_eq!(signed_percent(4_844_094_326), ">+999%");
         assert_eq!(signed_percent(-99_901), "<-999%");
+    }
+}
+
+#[cfg(all(test, windows))]
+mod favorite_filter_tests {
+    use super::*;
+    use ptt_runtime::reports::ExchangeRow;
+
+    fn row(id: &str, category: &'static str) -> ExchangeRow {
+        ExchangeRow {
+            asset_id: ptt_trade_domain::MarketAssetId::try_new(id).unwrap(),
+            category,
+            analysis: None,
+            stock_use: ptt_runtime::domain::StockUse::Other,
+            value_in_anchor: None,
+            trend_bps_raw: None,
+            trend_bps_relative: None,
+            verdict: None,
+            volume_per_hour_anchor: 0,
+            depth_anchor: None,
+            surge_percent: None,
+            top_partner: None,
+            tracked: false,
+            value_by_day: Vec::new(),
+            trend_baseline_anchor_volume: None,
+        }
+    }
+
+    #[test]
+    fn favorite_beyond_render_limit_is_reachable_and_keeps_category_and_search() {
+        let mut rows = vec![row("chaos-orb", "currency"); ROW_LIMIT + 1];
+        rows.push(row("divine-orb", "currency"));
+        let mut tuning = ptt_settings::ExchangeTuning::default();
+        tuning.toggle_favorite("divine_orb");
+        let search = crate::names::exchange_search(ptt_core::Game::Poe2);
+        for query in ["", "Divine Orb", "神圣"] {
+            let found = filtered_rows(
+                &rows,
+                Some("currency"),
+                search,
+                &crate::names::exchange_query(query),
+                Some(&tuning),
+            );
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].asset_id.as_str(), "divine-orb");
+        }
+        assert!(filtered_rows(&rows, Some("abyss"), search, "", Some(&tuning)).is_empty());
+        assert!(filtered_rows(&rows, None, search, "chaos", Some(&tuning)).is_empty());
     }
 }

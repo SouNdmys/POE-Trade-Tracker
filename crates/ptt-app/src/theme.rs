@@ -53,6 +53,7 @@ pub enum Token {
     TextData,
     Accent,
     AccentText,
+    FavoriteGold,
     AccentLine,
     AccentWash,
     AccentFill,
@@ -149,6 +150,8 @@ pub const TEXT_DATA: Token = Token::TextData;
 pub const ACCENT: Token = Token::Accent;
 /// 金文字(数值高亮、当前页签、导航激活项)
 pub const ACCENT_TEXT: Token = Token::AccentText;
+/// A bookmark stays gold in both themes; it is not a warning or a price move.
+pub const FAVORITE_GOLD: Token = Token::FavoriteGold;
 /// 金描边(选中徽章、摆放模式外框)
 pub const ACCENT_LINE: Token = Token::AccentLine;
 /// 金底(命中行 wash)
@@ -257,6 +260,7 @@ pub struct Palette {
     pub text_data: u32,
     pub accent: u32,
     pub accent_text: u32,
+    pub favorite_gold: u32,
     pub accent_line: u32,
     pub accent_wash: u32,
     pub accent_fill: u32,
@@ -312,6 +316,7 @@ impl Palette {
             Token::TextData => self.text_data,
             Token::Accent => self.accent,
             Token::AccentText => self.accent_text,
+            Token::FavoriteGold => self.favorite_gold,
             Token::AccentLine => self.accent_line,
             Token::AccentWash => self.accent_wash,
             Token::AccentFill => self.accent_fill,
@@ -365,6 +370,7 @@ pub static DARK: Palette = Palette {
     text_data: 0xD9E0EA,
     accent: 0xD9B978,
     accent_text: 0xE7C88C,
+    favorite_gold: 0xEAC45F,
     accent_line: 0x6B5A34,
     accent_wash: 0x211D13,
     accent_fill: 0x241F14,
@@ -432,6 +438,7 @@ pub static LIGHT: Palette = Palette {
     text_data: 0x232A34,
     accent: 0x3D6CA5,
     accent_text: 0x2E5A8F,
+    favorite_gold: 0xAC790B,
     accent_line: 0xAFC6DE,
     accent_wash: 0xE9F1FA,
     accent_fill: 0xDFEAF7,

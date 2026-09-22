@@ -12,7 +12,7 @@ use super::exchange::{compact_amount, ratio_text, signed_percent};
 use crate::shell::AppShell;
 use crate::state::PageData;
 use crate::theme::*;
-use crate::ui::{LedgerButton, button, detail_panel, empty_state, kv_row, mono, panel, scrollable};
+use crate::ui::{LedgerButton, button, empty_state, kv_row, mono, panel, scrollable};
 
 fn change(value: Option<i64>) -> String {
     value.map_or_else(|| "–".into(), signed_percent)
@@ -117,6 +117,9 @@ impl AppShell {
             .iter()
             .filter(|row| row.analysis.is_some())
             .filter(|row| search.matches(row.asset_id.as_str(), &query))
+            .filter(|row| {
+                !self.exchange_favorites_only || self.exchange_is_favorite(row.asset_id.as_str())
+            })
             .filter(|row| !self.exchange_stock_only || row.stock_use != StockUse::Other)
             .filter(|row| {
                 thresholds.minimum_price.as_ref().is_none_or(|minimum| {
@@ -226,7 +229,7 @@ impl AppShell {
                                 div()
                                     .flex_1()
                                     .min_w(px(0.))
-                                    .child(self.display_name(&id))
+                                    .child(self.exchange_asset_label(&id))
                                     .text_size(fs(FS_11_5))
                                     .text_color(c(TEXT_DATA)),
                             )
@@ -399,10 +402,15 @@ impl AppShell {
                     .child(context)
                     .child(scrollable(list, "exchange-stock-rows")),
             )
-            .child(self.exchange_stock_detail(selected, model))
+            .child(self.exchange_stock_detail(selected, model, cx))
     }
 
-    fn exchange_stock_detail(&self, row: Option<&ExchangeRow>, model: &ExchangeModel) -> Div {
+    fn exchange_stock_detail(
+        &self,
+        row: Option<&ExchangeRow>,
+        model: &ExchangeModel,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let Some(row) = row else {
             return div().w(px(0.)).flex_none();
         };
@@ -548,7 +556,7 @@ impl AppShell {
             .text_size(fs(FS_10_5))
             .text_color(c(TEXT_META)),
         );
-        detail_panel(&self.display_name(row.asset_id.as_str()))
+        self.exchange_detail_panel(row.asset_id.as_str(), cx)
             .min_h(px(0.))
             .child(scrollable(body, "exchange-stock-detail"))
     }
