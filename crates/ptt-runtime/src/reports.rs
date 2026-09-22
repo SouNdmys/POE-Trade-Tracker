@@ -3587,6 +3587,9 @@ pub struct ExchangeModel {
     /// Full UTC days verified against rollup marks by the loader, not inferred from trades.
     pub analysis_complete_days: u8,
     pub analysis_missing_days: Vec<chrono::NaiveDate>,
+    /// Coverage can improve on the same model; retain unmasked derivations so an
+    /// earlier missing mark cannot permanently erase a statistic or historical price.
+    unverified_analysis: BTreeMap<MarketAssetId, ptt_strategy::ExchangeAnalysis>,
     pub stock_thresholds: ptt_workflows::StockThresholds,
     /// 小时账本，由 loader 填（按水位缓存）。`None` = 历史视角，或探针的纯模型路径。
     pub ledger: Option<ExchangeLedgerModel>,
@@ -4337,6 +4340,14 @@ pub fn exchange_model(
         hours_seen: pulse.hours_seen,
         as_of_day: pulse.as_of_day.map(|day| day.to_string()),
         market_median_move_bps: pulse.market_median_move_bps,
+        unverified_analysis: rows
+            .iter()
+            .filter_map(|row| {
+                row.analysis
+                    .clone()
+                    .map(|analysis| (row.asset_id.clone(), analysis))
+            })
+            .collect(),
         rows,
         radar,
         synced_through: None,
@@ -4472,6 +4483,44 @@ pub fn apply_exchange_analysis_coverage(
         .map(|offset| start + chrono::Days::new(offset))
         .filter(|day| !complete.contains(day))
         .collect();
+    let complete_range = |mut offsets: std::ops::Range<u64>| {
+        offsets.all(|offset| complete.contains(&(end - chrono::Days::new(offset))))
+    };
+    for row in &mut model.rows {
+        let Some(original) = model.unverified_analysis.get(&row.asset_id) else {
+            continue;
+        };
+        let mut analysis = original.clone();
+        if !complete_range(0..7) {
+            analysis.mean_7d = None;
+            analysis.median_7d = None;
+            analysis.vs_mean_bps = None;
+            analysis.vs_median_bps = None;
+        }
+        let recent_complete = complete_range(0..3);
+        let previous_complete = complete_range(3..6);
+        if !recent_complete {
+            analysis.trend_3d_bps = None;
+            analysis.units_recent_3d = None;
+        }
+        if !previous_complete {
+            analysis.units_previous_3d = None;
+        }
+        if !recent_complete || !previous_complete {
+            analysis.units_change_bps = None;
+        }
+        if !complete_range(0..if analysis.historical { 2 } else { 1 }) {
+            analysis.latest_move_bps = None;
+        }
+        if analysis.historical && !complete.contains(&end) {
+            analysis.current = None;
+            analysis.price_source = None;
+            analysis.pricing_sample = None;
+        }
+        // Raw daily points remain available for the dated evidence view, even when
+        // they cannot support a complete-period reference or trend.
+        row.analysis = Some(analysis);
+    }
 }
 
 /// Same dated metrics as the desktop view, so the probe cannot acquire its own formula.
@@ -8280,6 +8329,108 @@ mod exchange_analysis_model_tests {
 
     fn day(number: u32) -> chrono::NaiveDate {
         chrono::NaiveDate::from_ymd_opt(2026, 9, number).unwrap()
+    }
+
+    fn coverage_model(historical: bool) -> ExchangeModel {
+        const ANCHOR: &str = "Metadata/Items/Currency/CurrencyModValues";
+        const TARGET: &str = "Metadata/Items/Currency/CurrencyAddModToMagic";
+        let mut tuning = MarketTuning {
+            anchor_asset: Some("divine-orb".into()),
+            ..MarketTuning::default()
+        };
+        if historical {
+            tuning.exchange.as_of_day = day(19).to_string();
+        }
+        let rows: Vec<_> = (13..=19)
+            .map(|number| ptt_storage::ExchangeDayMarketRow {
+                utc_day: day(number).to_string(),
+                asset_a: ANCHOR.into(),
+                asset_b: TARGET.into(),
+                volume_a: if number < 17 { 1_000 } else { 800 },
+                volume_b: 100,
+                hours_covered: 24,
+            })
+            .collect();
+        let hour = day(20).and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp();
+        let hours = [ptt_storage::ExchangeHourMarketRow {
+            hour_ts: hour,
+            asset_a: ANCHOR.into(),
+            asset_b: TARGET.into(),
+            volume_a: 700,
+            volume_b: 100,
+            lowest_stock_a: 0,
+            lowest_stock_b: 0,
+            highest_stock_a: 0,
+            highest_stock_b: 0,
+            lowest_ratio_a: String::new(),
+            lowest_ratio_b: String::new(),
+            highest_ratio_a: String::new(),
+            highest_ratio_b: String::new(),
+        }];
+        exchange_model(
+            &rows,
+            &hours,
+            "test",
+            ptt_core::Game::Poe2,
+            &tuning,
+            Some(hour),
+        )
+        .unwrap()
+    }
+
+    fn coverage_marks(missing: Option<u32>) -> Vec<ptt_storage::ExchangeDayMark> {
+        (13..=19)
+            .map(|number| ptt_storage::ExchangeDayMark {
+                utc_day: day(number).to_string(),
+                hour_count: if missing == Some(number) { 23 } else { 24 },
+                market_count: 1,
+                computed_at: Utc::now(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn incomplete_days_invalidate_only_dependent_analysis_and_complete_marks_restore_it() {
+        for historical in [false, true] {
+            let mut model = coverage_model(historical);
+            let original = model.rows[0].analysis.as_ref().unwrap().clone();
+            assert_eq!(original.days.len(), 7);
+            assert!(original.mean_7d.is_some());
+            assert!(original.latest_move_bps.is_some());
+            for missing in 13..=19 {
+                apply_exchange_analysis_coverage(&mut model, &coverage_marks(Some(missing)));
+                let data = model.rows[0].analysis.as_ref().unwrap();
+                assert!(
+                    data.mean_7d.is_none(),
+                    "incomplete day {missing}, historical={historical}"
+                );
+                assert!(data.median_7d.is_none());
+                assert!(data.vs_mean_bps.is_none());
+                assert!(data.vs_median_bps.is_none());
+                assert_eq!(data.trend_3d_bps.is_none(), missing >= 17);
+                assert_eq!(data.units_recent_3d.is_none(), missing >= 17);
+                assert_eq!(
+                    data.units_previous_3d.is_none(),
+                    (14..=16).contains(&missing)
+                );
+                assert_eq!(data.units_change_bps.is_none(), missing >= 14);
+                assert_eq!(
+                    data.latest_move_bps.is_none(),
+                    missing == 19 || (historical && missing == 18)
+                );
+                assert_eq!(data.current.is_none(), historical && missing == 19);
+                assert_eq!(data.price_source.is_none(), historical && missing == 19);
+                assert_eq!(data.pricing_sample.is_none(), historical && missing == 19);
+                assert_eq!(data.price_hour, original.price_hour);
+                assert_eq!(format!("{:?}", data.days), format!("{:?}", original.days));
+                apply_exchange_analysis_coverage(&mut model, &coverage_marks(None));
+                assert_eq!(
+                    format!("{:?}", model.rows[0].analysis.as_ref().unwrap()),
+                    format!("{original:?}"),
+                    "complete marks must restore the same model after missing day {missing}"
+                );
+            }
+        }
     }
 
     #[test]

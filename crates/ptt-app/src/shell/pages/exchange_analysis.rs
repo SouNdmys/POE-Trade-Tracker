@@ -14,7 +14,7 @@ use super::exchange::{compact_amount, ratio_text, signed_percent};
 use crate::shell::AppShell;
 use crate::state::PageData;
 use crate::theme::*;
-use crate::ui::{LedgerButton, button, empty_state, kv_row, mono, panel, scrollable};
+use crate::ui::{LedgerButton, button, kv_row, mono, panel, scrollable};
 
 fn change(value: Option<i64>) -> String {
     value.map_or_else(|| "–".into(), signed_percent)
@@ -22,6 +22,73 @@ fn change(value: Option<i64>) -> String {
 
 fn price(value: Option<&ptt_trade_domain::Ratio>) -> String {
     value.map_or_else(|| "–".into(), ratio_text)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum AnalysisOrder {
+    Discount,
+    Trend,
+}
+
+fn update_filters(
+    exchange: &mut ptt_settings::ExchangeTuning,
+    anchor: String,
+    values: &[String],
+    order: AnalysisOrder,
+) -> bool {
+    let discount = values[1]
+        .parse::<u32>()
+        .ok()
+        .filter(|value| (1..=90).contains(value));
+    let units = values[2].parse::<u64>().ok();
+    if (!values[0].is_empty() && ptt_runtime::exchange_stock::stock_minimum(&values[0]).is_none())
+        || (order == AnalysisOrder::Discount && (discount.is_none() || units.is_none()))
+    {
+        return false;
+    }
+    exchange
+        .analysis_min_prices
+        .insert(anchor, values[0].clone());
+    if order == AnalysisOrder::Discount {
+        exchange.analysis_discount_bps = discount.unwrap() * 100;
+        exchange.analysis_min_daily_units = units.unwrap();
+    }
+    true
+}
+
+fn ranked_rows<'a>(
+    mut rows: Vec<&'a ExchangeRow>,
+    order: AnalysisOrder,
+    candidates_only: bool,
+    thresholds: &ptt_runtime::domain::StockThresholds,
+    complete_days: u8,
+    now: i64,
+) -> Vec<&'a ExchangeRow> {
+    let signal = |row: &ExchangeRow| {
+        row.analysis
+            .as_ref()
+            .map_or(StockSignal::MissingData, |analysis| {
+                stock_signal(analysis, row.stock_use, thresholds, complete_days, now)
+            })
+    };
+    if order == AnalysisOrder::Discount && candidates_only {
+        rows.retain(|row| signal(row) == StockSignal::Observe);
+    }
+    rows.sort_by(|left, right| {
+        let metric = |row: &ExchangeRow| {
+            row.analysis.as_ref().and_then(|analysis| match order {
+                AnalysisOrder::Discount => analysis.vs_mean_bps,
+                AnalysisOrder::Trend => analysis.trend_3d_bps,
+            })
+        };
+        match order {
+            AnalysisOrder::Discount => (signal(left), metric(left).unwrap_or(i64::MAX))
+                .cmp(&(signal(right), metric(right).unwrap_or(i64::MAX))),
+            AnalysisOrder::Trend => metric(right).cmp(&metric(left)),
+        }
+        .then_with(|| left.asset_id.cmp(&right.asset_id))
+    });
+    rows
 }
 
 impl AppShell {
@@ -67,27 +134,17 @@ impl AppShell {
             .iter()
             .map(|input| input.read(cx).value().trim().to_owned())
             .collect();
-        let discount = values[1]
-            .parse::<u32>()
-            .ok()
-            .filter(|value| (1..=90).contains(value));
-        let units = values[2].parse::<u64>().ok();
-        if (!values[0].is_empty()
-            && ptt_runtime::exchange_stock::stock_minimum(&values[0]).is_none())
-            || discount.is_none()
-            || units.is_none()
-        {
+        let mut settings = self.settings.clone();
+        if !update_filters(
+            &mut settings.market_tuning_mut(game).exchange,
+            anchor,
+            &values,
+            self.exchange_analysis_order,
+        ) {
             self.exchange_analysis_invalid = true;
             cx.notify();
             return;
         }
-        let mut settings = self.settings.clone();
-        let exchange = &mut settings.market_tuning_mut(game).exchange;
-        exchange
-            .analysis_min_prices
-            .insert(anchor, values[0].clone());
-        exchange.analysis_discount_bps = discount.unwrap() * 100;
-        exchange.analysis_min_daily_units = units.unwrap();
         match self.settings_store.save(&settings) {
             Ok(()) => {
                 self.settings = settings;
@@ -101,7 +158,7 @@ impl AppShell {
     }
 
     /// Search, purpose and price are applied before categories count or the 200-row cap.
-    pub(super) fn exchange_stock_rows<'a>(
+    fn exchange_stock_base_rows<'a>(
         &self,
         model: &'a ExchangeModel,
         cx: &Context<Self>,
@@ -113,7 +170,6 @@ impl AppShell {
             &self.settings_tuning(),
             &model.anchor_asset_id,
         );
-        let now = chrono::Utc::now().timestamp().div_euclid(3600) * 3600 - 3600;
         model
             .rows
             .iter()
@@ -131,19 +187,25 @@ impl AppShell {
                         .is_some_and(|value| value.compare_value(minimum).is_ge())
                 })
             })
-            .filter(|row| {
-                !self.exchange_candidates_only
-                    || row.analysis.as_ref().is_some_and(|analysis| {
-                        stock_signal(
-                            analysis,
-                            row.stock_use,
-                            &thresholds,
-                            model.analysis_complete_days,
-                            now,
-                        ) == StockSignal::Observe
-                    })
-            })
             .collect()
+    }
+
+    pub(super) fn exchange_stock_rows<'a>(
+        &self,
+        model: &'a ExchangeModel,
+        cx: &Context<Self>,
+    ) -> Vec<&'a ExchangeRow> {
+        ranked_rows(
+            self.exchange_stock_base_rows(model, cx),
+            self.exchange_analysis_order,
+            self.exchange_candidates_only,
+            &ptt_runtime::exchange_stock::stock_thresholds(
+                &self.settings_tuning(),
+                &model.anchor_asset_id,
+            ),
+            model.analysis_complete_days,
+            chrono::Utc::now().timestamp().div_euclid(3600) * 3600 - 3600,
+        )
     }
 
     pub(super) fn render_exchange_analysis(
@@ -176,15 +238,18 @@ impl AppShell {
             self.exchange_category
                 .is_none_or(|category| row.category == category)
         });
-        rows.sort_by_key(|row| {
-            (
-                signal(row),
-                row.analysis
-                    .as_ref()
-                    .and_then(|analysis| analysis.vs_mean_bps)
-                    .unwrap_or(i64::MAX),
-            )
-        });
+        let base_rows: Vec<_> = self
+            .exchange_stock_base_rows(model, cx)
+            .into_iter()
+            .filter(|row| {
+                self.exchange_category
+                    .is_none_or(|category| row.category == category)
+            })
+            .collect();
+        let candidate_count = base_rows
+            .iter()
+            .filter(|row| signal(row) == StockSignal::Observe)
+            .count();
         let selected = rows
             .iter()
             .find(|row| self.exchange_selected.as_deref() == Some(row.asset_id.as_str()))
@@ -193,7 +258,31 @@ impl AppShell {
             crate::names::exchange_query(self.exchange_search_input.read(cx).value().as_ref());
         let mut list = div().flex().flex_col();
         if rows.is_empty() {
-            list = list.child(empty_state(text.analysis_empty));
+            list = list.child(
+                mono(text.analysis_empty)
+                    .px_3()
+                    .py_3()
+                    .text_size(fs(FS_11_5))
+                    .text_color(c(TEXT_META)),
+            );
+            if !base_rows.is_empty() {
+                let mut reasons = std::collections::BTreeMap::new();
+                for row in &base_rows {
+                    *reasons.entry(signal(row)).or_insert(0usize) += 1;
+                }
+                for (reason, count) in reasons {
+                    list = list.child(
+                        mono(format!(
+                            "{} · {count}",
+                            crate::i18n::stock_signal(text, reason)
+                        ))
+                        .px_3()
+                        .py_1()
+                        .text_size(fs(FS_10_5))
+                        .text_color(c(TEXT_META)),
+                    );
+                }
+            }
         }
         for row in rows.iter().take(200) {
             let Some(analysis) = &row.analysis else {
@@ -201,7 +290,17 @@ impl AppShell {
             };
             let id = row.asset_id.to_string();
             let assessment = signal(row);
+            let quality_warning = matches!(
+                assessment,
+                StockSignal::ThinPricing
+                    | StockSignal::Converted
+                    | StockSignal::Stale
+                    | StockSignal::MissingData
+            );
+            let badge_is_signal =
+                self.exchange_analysis_order == AnalysisOrder::Discount || quality_warning;
             let tone = match assessment {
+                _ if !badge_is_signal => TEXT_META,
                 StockSignal::Observe => ACCENT_TEXT,
                 StockSignal::StillFalling | StockSignal::Stale => DANGER_TEXT,
                 _ => TEXT_META,
@@ -241,9 +340,13 @@ impl AppShell {
                                     .text_color(c(TEXT_DATA)),
                             )
                             .child(
-                                mono(crate::i18n::stock_signal(text, assessment))
-                                    .text_size(fs(FS_10_5))
-                                    .text_color(c(tone)),
+                                mono(if badge_is_signal {
+                                    crate::i18n::stock_signal(text, assessment)
+                                } else {
+                                    crate::i18n::stock_use(text, row.stock_use)
+                                })
+                                .text_size(fs(FS_10_5))
+                                .text_color(c(tone)),
                             ),
                     )
                     .child(
@@ -290,6 +393,9 @@ impl AppShell {
         .into_iter()
         .enumerate()
         {
+            if self.exchange_analysis_order == AnalysisOrder::Trend && index > 0 {
+                continue;
+            }
             controls = controls.child(
                 div()
                     .h_flex()
@@ -329,24 +435,64 @@ impl AppShell {
                     cx.notify();
                 })),
             )
-            .child(
+            .when(
+                self.exchange_analysis_order == AnalysisOrder::Discount,
+                |controls| {
+                    controls.child(
+                        button(
+                            "stock-candidates",
+                            LedgerButton::Quiet,
+                            if self.exchange_candidates_only {
+                                text.analysis_candidates_only
+                            } else {
+                                text.analysis_all_signals
+                            },
+                            cx,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.exchange_candidates_only = !this.exchange_candidates_only;
+                            this.exchange_selected = None;
+                            cx.notify();
+                        })),
+                    )
+                },
+            );
+        let mut view_tabs = div().px_3().pb_2().h_flex().gap_2();
+        for (order, label) in [
+            (AnalysisOrder::Discount, text.analysis_order_discount),
+            (AnalysisOrder::Trend, text.analysis_order_trend),
+        ] {
+            view_tabs = view_tabs.child(
                 button(
-                    "stock-candidates",
-                    LedgerButton::Quiet,
-                    if self.exchange_candidates_only {
-                        text.analysis_candidates_only
+                    SharedString::from(format!("stock-order-{order:?}")),
+                    if self.exchange_analysis_order == order {
+                        LedgerButton::Secondary
                     } else {
-                        text.analysis_all_signals
+                        LedgerButton::Quiet
                     },
+                    label,
                     cx,
                 )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.exchange_candidates_only = !this.exchange_candidates_only;
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.exchange_analysis_order = order;
                     this.exchange_selected = None;
                     cx.notify();
                 })),
             );
+        }
         let mut context = div().px_3().pb_2().flex().flex_col().gap_1();
+        context = context.child(
+            mono(if self.exchange_analysis_order == AnalysisOrder::Discount {
+                ptt_runtime::report_text::fill(
+                    text.analysis_candidate_count,
+                    &[&candidate_count.to_string(), &base_rows.len().to_string()],
+                )
+            } else {
+                text.analysis_trend_note.to_owned()
+            })
+            .text_size(fs(FS_10_5))
+            .text_color(c(TEXT_META)),
+        );
         if let Some(end) = model.analysis_end_day {
             context = context.child(
                 mono(ptt_runtime::report_text::fill(
@@ -418,6 +564,7 @@ impl AppShell {
                     .overflow_hidden()
                     .child(head)
                     .child(self.exchange_search_row(cx))
+                    .child(view_tabs)
                     .child(controls)
                     .child(self.exchange_category_row(model, &query, cx))
                     .child(context)
@@ -495,6 +642,11 @@ impl AppShell {
                 ),
             ))
             .child(kv_row(text.analysis_price_time, &price_time))
+            .child(super::exchange_analysis_chart::render(
+                analysis,
+                &model.analysis_missing_days,
+                text,
+            ))
             .child(kv_row(
                 text.analysis_pricing_units,
                 &analysis
@@ -520,14 +672,6 @@ impl AppShell {
                     .price_source
                     .as_ref()
                     .map_or_else(|| "–".into(), source),
-            ))
-            .child(kv_row(
-                text.analysis_mean,
-                &price(analysis.mean_7d.as_ref()),
-            ))
-            .child(kv_row(
-                text.analysis_median,
-                &price(analysis.median_7d.as_ref()),
             ))
             .child(kv_row(text.analysis_vs_mean, &change(analysis.vs_mean_bps)))
             .child(kv_row(
@@ -633,5 +777,118 @@ impl AppShell {
         self.exchange_detail_panel(row.asset_id.as_str(), cx)
             .min_h(px(0.))
             .child(scrollable(body, "exchange-stock-detail"))
+    }
+}
+
+#[cfg(test)]
+mod analysis_view_tests {
+    use super::*;
+
+    #[test]
+    fn a_hidden_discount_draft_cannot_block_applying_the_trend_price_floor() {
+        let mut tuning = ptt_settings::ExchangeTuning::default();
+        let before = (
+            tuning.analysis_discount_bps,
+            tuning.analysis_min_daily_units,
+        );
+        let values = ["2".to_owned(), "".to_owned(), "unfinished".to_owned()];
+        assert!(update_filters(
+            &mut tuning,
+            "divine-orb".into(),
+            &values,
+            AnalysisOrder::Trend
+        ));
+        assert_eq!(tuning.analysis_min_prices["divine-orb"], "2");
+        assert_eq!(
+            (
+                tuning.analysis_discount_bps,
+                tuning.analysis_min_daily_units
+            ),
+            before
+        );
+        assert!(!update_filters(
+            &mut tuning,
+            "divine-orb".into(),
+            &values,
+            AnalysisOrder::Discount
+        ));
+    }
+
+    fn row(id: &str) -> ExchangeRow {
+        let mut tuning = ptt_settings::MarketTuning {
+            anchor_asset: Some("divine-orb".into()),
+            ..Default::default()
+        };
+        tuning.exchange.as_of_day = "2026-09-19".into();
+        let days: Vec<_> = (13..=19)
+            .map(|day| ptt_storage::ExchangeDayMarketRow {
+                utc_day: format!("2026-09-{day}"),
+                asset_a: "Metadata/Items/Currency/CurrencyModValues".into(),
+                asset_b: "Metadata/Items/Currency/CurrencyAddModToMagic".into(),
+                volume_a: if day < 17 { 1000 } else { 800 },
+                volume_b: 100,
+                hours_covered: 24,
+            })
+            .collect();
+        let mut row = ptt_runtime::reports::exchange_model(
+            &days,
+            &[],
+            "test",
+            ptt_core::Game::Poe2,
+            &tuning,
+            None,
+        )
+        .unwrap()
+        .rows
+        .remove(0);
+        row.asset_id = ptt_trade_domain::MarketAssetId::try_new(id).unwrap();
+        row.stock_use = StockUse::Settlement;
+        row
+    }
+
+    #[test]
+    fn trend_view_keeps_rising_and_thin_assets_even_after_candidates_only_was_selected() {
+        let cheap = row("cheap");
+        let mut rising = row("rising");
+        let data = rising.analysis.as_mut().unwrap();
+        data.vs_mean_bps = Some(1000);
+        data.vs_median_bps = Some(1000);
+        data.trend_3d_bps = Some(500);
+        let mut thin = row("thin");
+        let data = thin.analysis.as_mut().unwrap();
+        data.trend_3d_bps = Some(1000);
+        data.pricing_sample.as_mut().unwrap().units = 1;
+        data.units_recent_3d = Some(3);
+        let mut missing = row("missing");
+        missing.analysis.as_mut().unwrap().trend_3d_bps = None;
+        let thresholds = ptt_runtime::domain::StockThresholds {
+            minimum_price: Some(ptt_trade_domain::Ratio::from_parts(1, 1).unwrap()),
+            discount_bps: 1000,
+            minimum_daily_units: 100,
+        };
+        let all = vec![&cheap, &rising, &thin, &missing];
+        let discounts = ranked_rows(
+            all.clone(),
+            AnalysisOrder::Discount,
+            true,
+            &thresholds,
+            7,
+            0,
+        );
+        assert_eq!(
+            discounts
+                .iter()
+                .map(|row| row.asset_id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["cheap"]
+        );
+        let trends = ranked_rows(all, AnalysisOrder::Trend, true, &thresholds, 7, 0);
+        assert_eq!(
+            trends
+                .iter()
+                .map(|row| row.asset_id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["thin", "rising", "cheap", "missing"]
+        );
     }
 }

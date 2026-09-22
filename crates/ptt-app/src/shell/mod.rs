@@ -392,6 +392,8 @@ pub struct AppShell {
     pub(crate) exchange_category: Option<&'static str>,
     pub(crate) exchange_favorites_only: bool,
     pub(crate) exchange_analysis_view: bool,
+    #[cfg(windows)]
+    pub(crate) exchange_analysis_order: pages::exchange_analysis::AnalysisOrder,
     pub(crate) exchange_stock_only: bool,
     pub(crate) exchange_candidates_only: bool,
     pub(crate) exchange_analysis_synced: Option<(ptt_core::Game, String)>,
@@ -949,6 +951,8 @@ impl AppShell {
             exchange_category: None,
             exchange_favorites_only: false,
             exchange_analysis_view: false,
+            #[cfg(windows)]
+            exchange_analysis_order: pages::exchange_analysis::AnalysisOrder::Discount,
             exchange_stock_only: true,
             exchange_candidates_only: false,
             exchange_analysis_synced: None,

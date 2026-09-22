@@ -249,25 +249,87 @@ pub fn analysis_summary(
     language: UiLanguage,
     anchor_name: &str,
 ) -> String {
-    let change = |value: Option<i64>| {
-        value.map_or_else(
-            || pick(language, "insufficient data", "数据不足").to_owned(),
-            signed_percent_from_basis_points,
-        )
+    let reference_reading = |value: Option<i64>, name: &str| {
+        let template = match value {
+            Some(value) if value < 0 => pick(language, "below {}", "低于{}"),
+            Some(value) if value > 0 => pick(language, "above {}", "高于{}"),
+            Some(_) => pick(language, "level with {}", "与{}持平"),
+            None => pick(language, "{} is unavailable", "缺少{}数据"),
+        };
+        fill(template, &[name])
     };
-    fill(
-        pick(
+    let reference = match (analysis.vs_mean_bps, analysis.vs_median_bps) {
+        (Some(mean), Some(median)) if mean < 0 && median < 0 => pick(
             language,
-            "Priced in {}: versus 7-day mean {}; versus 7-day median {}; last 3 days {}.",
-            "以{}计价：较7日均价 {}；较7日中位价 {}；近3日涨跌 {}。",
+            "Below both the 7-day mean and median",
+            "低于7日均价和中位价",
+        )
+        .to_owned(),
+        (Some(mean), Some(median)) if mean > 0 && median > 0 => pick(
+            language,
+            "Above both the 7-day mean and median",
+            "高于7日均价和中位价",
+        )
+        .to_owned(),
+        (Some(0), Some(0)) => pick(
+            language,
+            "Level with both the 7-day mean and median",
+            "与7日均价和中位价持平",
+        )
+        .to_owned(),
+        (None, None) => pick(
+            language,
+            "Both the 7-day mean and median are unavailable",
+            "缺少7日均价和中位价数据",
+        )
+        .to_owned(),
+        (mean, median) => fill(
+            pick(language, "{}, while {}", "{}，{}"),
+            &[
+                &reference_reading(mean, pick(language, "the 7-day mean", "7日均价")),
+                &reference_reading(median, pick(language, "the 7-day median", "7日中位价")),
+            ],
         ),
-        &[
-            anchor_name,
-            &change(analysis.vs_mean_bps),
-            &change(analysis.vs_median_bps),
-            &change(analysis.trend_3d_bps),
-        ],
-    )
+    };
+    let trend = match analysis.trend_3d_bps {
+        Some(0) => fill(
+            pick(
+                language,
+                "unchanged against {} over the last 3 days",
+                "近3日相对{}持平",
+            ),
+            &[anchor_name],
+        ),
+        Some(value) => {
+            let magnitude = value.unsigned_abs();
+            let percent = format!("{}.{:02}%", magnitude / 100, magnitude % 100);
+            fill(
+                if value < 0 {
+                    pick(
+                        language,
+                        "weakened against {} by {} over the last 3 days",
+                        "近3日相对{}走弱 {}",
+                    )
+                } else {
+                    pick(
+                        language,
+                        "strengthened against {} by {} over the last 3 days",
+                        "近3日相对{}走强 {}",
+                    )
+                },
+                &[anchor_name, &percent],
+            )
+        }
+        None => fill(
+            pick(
+                language,
+                "the 3-day trend against {} is unavailable",
+                "缺少近3日相对{}的趋势数据",
+            ),
+            &[anchor_name],
+        ),
+    };
+    fill(pick(language, "{}; {}.", "{}；{}。"), &[&reference, &trend])
 }
 
 fn utc_hour(timestamp: i64, language: UiLanguage) -> String {
@@ -419,10 +481,10 @@ mod assessment_text_tests {
         data.vs_median_bps = None;
         data.trend_3d_bps = Some(500);
         let chinese = analysis_summary(&data, UiLanguage::Chinese, "崇高石");
-        assert!(chinese.contains("以崇高石计价"));
-        assert!(chinese.contains("较7日均价 -12.34%"));
-        assert!(chinese.contains("较7日中位价 数据不足"));
-        assert!(chinese.contains("近3日涨跌 +5.00%"));
+        assert_eq!(
+            chinese,
+            "低于7日均价，缺少7日中位价数据；近3日相对崇高石走强 5.00%。"
+        );
         data.units_recent_3d = Some(0);
         data.units_change_bps = Some(-10_000);
         assert_eq!(
@@ -430,8 +492,41 @@ mod assessment_text_tests {
             chinese
         );
         let english = analysis_summary(&data, UiLanguage::English, "Exalted Orb");
-        assert!(english.contains("7-day median insufficient data"));
-        assert!(english.contains("Exalted Orb"));
+        assert!(english.contains("the 7-day median is unavailable"));
+        assert!(english.contains("strengthened against Exalted Orb by 5.00%"));
+        for (mean, median, expected) in [
+            (Some(-1), Some(-1), "低于7日均价和中位价"),
+            (Some(1), Some(1), "高于7日均价和中位价"),
+            (Some(-1), Some(1), "低于7日均价，高于7日中位价"),
+            (Some(1), Some(-1), "高于7日均价，低于7日中位价"),
+            (Some(-1), Some(0), "低于7日均价，与7日中位价持平"),
+            (Some(0), Some(-1), "与7日均价持平，低于7日中位价"),
+            (Some(0), Some(0), "与7日均价和中位价持平"),
+            (None, Some(-1), "缺少7日均价数据，低于7日中位价"),
+            (None, None, "缺少7日均价和中位价数据"),
+        ] {
+            data.vs_mean_bps = mean;
+            data.vs_median_bps = median;
+            data.trend_3d_bps = Some(-600);
+            assert_eq!(
+                analysis_summary(&data, UiLanguage::Chinese, "神圣石"),
+                format!("{expected}；近3日相对神圣石走弱 6.00%。")
+            );
+        }
+        data.trend_3d_bps = Some(0);
+        assert!(
+            analysis_summary(&data, UiLanguage::Chinese, "混沌石")
+                .ends_with("近3日相对混沌石持平。")
+        );
+        data.trend_3d_bps = None;
+        assert!(
+            analysis_summary(&data, UiLanguage::Chinese, "神圣石")
+                .ends_with("缺少近3日相对神圣石的趋势数据。")
+        );
+        assert!(
+            analysis_summary(&data, UiLanguage::English, "Divine Orb")
+                .ends_with("the 3-day trend against Divine Orb is unavailable.")
+        );
     }
 }
 

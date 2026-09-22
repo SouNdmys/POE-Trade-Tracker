@@ -10,6 +10,8 @@ pub(super) mod convert;
 pub(super) mod exchange;
 #[cfg(windows)]
 pub(super) mod exchange_analysis;
+#[cfg(windows)]
+mod exchange_analysis_chart;
 pub(super) mod history;
 pub(super) mod monitor;
 pub mod opportunities;

@@ -146,6 +146,7 @@ impl AppShell {
         head = head.child(
             div()
                 .h_flex()
+                .flex_wrap()
                 .items_center()
                 .gap_3()
                 .child(mono(model.league.clone()).text_size(fs(FS_11_5)))
@@ -212,6 +213,7 @@ impl AppShell {
         head = head.child(
             div()
                 .h_flex()
+                .flex_wrap()
                 .items_center()
                 .gap_2()
                 .when(!sync_status.is_empty(), |line| {

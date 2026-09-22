@@ -1217,7 +1217,7 @@ pub fn stock_signal(language: UiLanguage, signal: ptt_workflows::StockSignal) ->
         StockSignal::WeakActivity => pick(language, "weak activity", "成交不足或缩量"),
         StockSignal::MeanOnly => pick(language, "mean only: inspect spike", "仅均价折让，检查尖峰"),
         StockSignal::NoDiscount => pick(language, "discount insufficient", "折价未达门槛"),
-        StockSignal::Converted => pick(language, "converted price: verify", "含换算价，需核验"),
+        StockSignal::Converted => pick(language, "includes converted prices", "含间接换算价"),
         StockSignal::ThinPricing => pick(language, "thin pricing sample", "定价样本偏少"),
         StockSignal::Stale => pick(language, "price too old", "价格已过时"),
         StockSignal::MissingData => pick(language, "incomplete evidence", "数据不足"),
