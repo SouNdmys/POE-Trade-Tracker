@@ -18,7 +18,8 @@ pub use exchange_radar::{
     run_exchange_radar,
 };
 pub use exchange_stock::{
-    MIN_DAILY_PRICING_UNITS, MIN_HOURLY_PRICING_UNITS, StockSignal, StockThresholds, StockUse,
+    MIN_DAILY_PRICING_UNITS, MIN_HOURLY_PRICING_UNITS, StockAssessment, StockCheck, StockCheckKind,
+    StockCheckState, StockCheckValue, StockSignal, StockThresholds, StockUse, stock_assessment,
     stock_signal,
 };
 pub use focus::{

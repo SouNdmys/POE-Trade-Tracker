@@ -33,6 +33,260 @@ pub enum StockSignal {
     SetMinimum,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockCheckKind {
+    Coverage,
+    Freshness,
+    DirectPricing,
+    Purpose,
+    DailyPricing,
+    CurrentPricing,
+    MinimumPrice,
+    MeanDiscount,
+    MedianDiscount,
+    Trend,
+    LatestMove,
+    DailyActivity,
+    ActivityChange,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockCheckState {
+    Met,
+    Unmet,
+    Missing,
+}
+
+#[derive(Clone, Debug)]
+pub enum StockCheckValue {
+    Coverage {
+        complete_days: u8,
+        priced_days: usize,
+    },
+    Freshness {
+        historical: bool,
+        price_hour: Option<i64>,
+        now_hour: i64,
+        maximum_hours: i64,
+    },
+    DirectPricing {
+        bridged_days: u8,
+        current_source: Option<ExchangePriceSource>,
+    },
+    Purpose(StockUse),
+    DailySamples {
+        minimum_known: Option<u128>,
+        known_days: usize,
+        required_days: usize,
+        minimum: u128,
+    },
+    Units {
+        actual: Option<u128>,
+        minimum: u128,
+    },
+    Price {
+        actual: Option<Ratio>,
+        minimum: Option<Ratio>,
+    },
+    Bps {
+        actual: Option<i64>,
+        threshold: i64,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub struct StockCheck {
+    pub kind: StockCheckKind,
+    pub state: StockCheckState,
+    pub value: StockCheckValue,
+}
+
+#[derive(Clone, Debug)]
+pub struct StockAssessment {
+    pub signal: StockSignal,
+    pub checks: Vec<StockCheck>,
+}
+
+pub fn stock_assessment(
+    analysis: &ExchangeAnalysis,
+    use_kind: StockUse,
+    thresholds: &StockThresholds,
+    complete_days: u8,
+    now_hour: i64,
+) -> StockAssessment {
+    use StockCheckKind as K;
+    use StockCheckValue as V;
+    let state = |condition: Option<bool>| match condition {
+        Some(true) => StockCheckState::Met,
+        Some(false) => StockCheckState::Unmet,
+        None => StockCheckState::Missing,
+    };
+    let mut checks = Vec::new();
+    let mut add = |kind, condition, value| {
+        checks.push(StockCheck {
+            kind,
+            state: state(condition),
+            value,
+        })
+    };
+    add(
+        K::Coverage,
+        (complete_days == 7 && analysis.days.len() == 7 && analysis.current.is_some())
+            .then_some(true),
+        V::Coverage {
+            complete_days,
+            priced_days: analysis.days.len(),
+        },
+    );
+    add(
+        K::Freshness,
+        if analysis.historical {
+            Some(true)
+        } else {
+            analysis
+                .price_hour
+                .map(|hour| hour <= now_hour && now_hour.saturating_sub(hour) <= 6 * 3600)
+        },
+        V::Freshness {
+            historical: analysis.historical,
+            price_hour: analysis.price_hour,
+            now_hour,
+            maximum_hours: 6,
+        },
+    );
+    add(
+        K::DirectPricing,
+        analysis.price_source.as_ref().map(|source| {
+            analysis.bridged_days == 0 && matches!(source, ExchangePriceSource::Direct)
+        }),
+        V::DirectPricing {
+            bridged_days: analysis.bridged_days,
+            current_source: analysis.price_source.clone(),
+        },
+    );
+    add(
+        K::Purpose,
+        Some(use_kind != StockUse::Other),
+        V::Purpose(use_kind),
+    );
+    let known: Vec<_> = analysis
+        .days
+        .iter()
+        .filter_map(|day| day.pricing_sample.map(|sample| sample.units))
+        .collect();
+    let daily_sample = known.iter().copied().min();
+    let daily_met = if daily_sample.is_some_and(|units| units < MIN_DAILY_PRICING_UNITS) {
+        Some(false)
+    } else if known.len() == 7 {
+        Some(true)
+    } else {
+        None
+    };
+    add(
+        K::DailyPricing,
+        daily_met,
+        V::DailySamples {
+            minimum_known: daily_sample,
+            known_days: known.len(),
+            required_days: 7,
+            minimum: MIN_DAILY_PRICING_UNITS,
+        },
+    );
+    let minimum = if analysis.historical {
+        MIN_DAILY_PRICING_UNITS
+    } else {
+        MIN_HOURLY_PRICING_UNITS
+    };
+    let sample = analysis.pricing_sample.map(|sample| sample.units);
+    add(
+        K::CurrentPricing,
+        sample.map(|units| units >= minimum),
+        V::Units {
+            actual: sample,
+            minimum,
+        },
+    );
+    add(
+        K::MinimumPrice,
+        analysis
+            .current
+            .as_ref()
+            .zip(thresholds.minimum_price.as_ref())
+            .map(|(actual, minimum)| actual.compare_value(minimum).is_ge()),
+        V::Price {
+            actual: analysis.current.clone(),
+            minimum: thresholds.minimum_price.clone(),
+        },
+    );
+    let discount = -i64::from(thresholds.discount_bps.clamp(100, 9_000));
+    for (kind, actual, threshold, lower_is_better) in [
+        (K::MeanDiscount, analysis.vs_mean_bps, discount, true),
+        (K::MedianDiscount, analysis.vs_median_bps, discount, true),
+        (K::Trend, analysis.trend_3d_bps, -500, false),
+        (K::LatestMove, analysis.latest_move_bps, -200, false),
+        (K::ActivityChange, analysis.units_change_bps, -3_000, false),
+    ] {
+        add(
+            kind,
+            actual.map(|actual| {
+                if lower_is_better {
+                    actual <= threshold
+                } else {
+                    actual >= threshold
+                }
+            }),
+            V::Bps { actual, threshold },
+        );
+    }
+    let minimum = u128::from(thresholds.minimum_daily_units) * 3;
+    let actual = analysis.units_recent_3d.map(u128::from);
+    add(
+        K::DailyActivity,
+        actual.map(|units| units >= minimum),
+        V::Units { actual, minimum },
+    );
+    let met = |kind| {
+        checks
+            .iter()
+            .find(|check| check.kind == kind)
+            .unwrap()
+            .state
+            == StockCheckState::Met
+    };
+    // Priority is only the one-line summary. Every independent fact remains in checks.
+    let signal = if !met(K::Coverage) {
+        StockSignal::MissingData
+    } else if !met(K::Freshness) {
+        StockSignal::Stale
+    } else if !met(K::DirectPricing) {
+        StockSignal::Converted
+    } else if !met(K::Purpose) {
+        StockSignal::OutOfScope
+    } else if !met(K::DailyPricing) || !met(K::CurrentPricing) {
+        StockSignal::ThinPricing
+    } else if thresholds.minimum_price.is_none() {
+        StockSignal::SetMinimum
+    } else if !met(K::MinimumPrice) {
+        StockSignal::BelowFloor
+    } else if checks
+        .iter()
+        .any(|check| check.state == StockCheckState::Missing)
+    {
+        StockSignal::MissingData
+    } else if !met(K::MeanDiscount) {
+        StockSignal::NoDiscount
+    } else if !met(K::MedianDiscount) {
+        StockSignal::MeanOnly
+    } else if !met(K::Trend) || !met(K::LatestMove) {
+        StockSignal::StillFalling
+    } else if !met(K::DailyActivity) || !met(K::ActivityChange) {
+        StockSignal::WeakActivity
+    } else {
+        StockSignal::Observe
+    };
+    StockAssessment { signal, checks }
+}
+
 pub fn stock_signal(
     analysis: &ExchangeAnalysis,
     use_kind: StockUse,
@@ -40,71 +294,7 @@ pub fn stock_signal(
     complete_days: u8,
     now_hour: i64,
 ) -> StockSignal {
-    let Some(current) = analysis.current.as_ref() else {
-        return StockSignal::MissingData;
-    };
-    if complete_days != 7 || analysis.days.len() != 7 {
-        return StockSignal::MissingData;
-    }
-    if !analysis.historical
-        && analysis
-            .price_hour
-            .is_none_or(|hour| hour > now_hour || now_hour.saturating_sub(hour) > 6 * 3600)
-    {
-        return StockSignal::Stale;
-    }
-    if analysis.bridged_days > 0
-        || !matches!(analysis.price_source, Some(ExchangePriceSource::Direct))
-    {
-        return StockSignal::Converted;
-    }
-    if use_kind == StockUse::Other {
-        return StockSignal::OutOfScope;
-    }
-    if analysis.days.iter().any(|day| {
-        day.pricing_sample
-            .is_none_or(|sample| sample.units < MIN_DAILY_PRICING_UNITS)
-    }) || analysis.pricing_sample.is_none_or(|sample| {
-        sample.units
-            < if analysis.historical {
-                MIN_DAILY_PRICING_UNITS
-            } else {
-                MIN_HOURLY_PRICING_UNITS
-            }
-    }) {
-        return StockSignal::ThinPricing;
-    }
-    let Some(minimum) = &thresholds.minimum_price else {
-        return StockSignal::SetMinimum;
-    };
-    if current.compare_value(minimum).is_lt() {
-        return StockSignal::BelowFloor;
-    }
-    let (Some(mean), Some(median), Some(trend), Some(latest), Some(units), Some(volume_change)) = (
-        analysis.vs_mean_bps,
-        analysis.vs_median_bps,
-        analysis.trend_3d_bps,
-        analysis.latest_move_bps,
-        analysis.units_recent_3d,
-        analysis.units_change_bps,
-    ) else {
-        return StockSignal::MissingData;
-    };
-    let discount = -i64::from(thresholds.discount_bps.clamp(100, 9_000));
-    if mean > discount {
-        return StockSignal::NoDiscount;
-    }
-    if median > discount {
-        return StockSignal::MeanOnly;
-    }
-    if trend < -500 || latest < -200 {
-        return StockSignal::StillFalling;
-    }
-    if u128::from(units) < u128::from(thresholds.minimum_daily_units) * 3 || volume_change < -3_000
-    {
-        return StockSignal::WeakActivity;
-    }
-    StockSignal::Observe
+    stock_assessment(analysis, use_kind, thresholds, complete_days, now_hour).signal
 }
 
 // These are a floor for extreme thinness, not a guarantee of reliability. The recent
@@ -290,5 +480,83 @@ mod stock_tests {
         assert_eq!(signal(&data), StockSignal::ThinPricing);
         data.pricing_sample = None;
         assert_eq!(signal(&data), StockSignal::ThinPricing);
+    }
+
+    #[test]
+    fn assessment_keeps_simultaneous_failures_and_missing_facts() {
+        let mut data = analysis();
+        data.trend_3d_bps = Some(-600);
+        data.units_change_bps = Some(-4000);
+        let check = |data: &ExchangeAnalysis, kind| {
+            stock_assessment(data, StockUse::RepeatCrafting, &thresholds(), 7, 0)
+                .checks
+                .into_iter()
+                .find(|check| check.kind == kind)
+                .unwrap()
+                .state
+        };
+        assert_eq!(
+            stock_signal(&data, StockUse::RepeatCrafting, &thresholds(), 7, 0),
+            StockSignal::StillFalling
+        );
+        assert_eq!(check(&data, StockCheckKind::Trend), StockCheckState::Unmet);
+        assert_eq!(
+            check(&data, StockCheckKind::ActivityChange),
+            StockCheckState::Unmet
+        );
+        assert_eq!(
+            check(&data, StockCheckKind::MeanDiscount),
+            StockCheckState::Met
+        );
+        data.units_change_bps = None;
+        assert_eq!(
+            check(&data, StockCheckKind::ActivityChange),
+            StockCheckState::Missing
+        );
+        assert_eq!(check(&data, StockCheckKind::Trend), StockCheckState::Unmet);
+    }
+
+    #[test]
+    fn known_thin_days_remain_visible_even_when_another_sample_is_missing() {
+        let mut data = analysis();
+        data.days[0].pricing_sample.as_mut().unwrap().units = 1;
+        data.days[1].pricing_sample = None;
+        let daily = |data: &ExchangeAnalysis| {
+            stock_assessment(data, StockUse::RepeatCrafting, &thresholds(), 7, 0)
+                .checks
+                .into_iter()
+                .find(|check| check.kind == StockCheckKind::DailyPricing)
+                .unwrap()
+                .state
+        };
+        assert_eq!(daily(&data), StockCheckState::Unmet);
+        data.days[0].pricing_sample.as_mut().unwrap().units = 100;
+        assert_eq!(daily(&data), StockCheckState::Missing);
+        data.days.remove(1);
+        assert_eq!(daily(&data), StockCheckState::Missing);
+    }
+
+    #[test]
+    fn freshness_states_keep_the_six_hour_boundary_and_historical_exception() {
+        let mut data = analysis();
+        data.historical = false;
+        let check = |data: &ExchangeAnalysis| {
+            stock_assessment(data, StockUse::Settlement, &thresholds(), 7, 10 * 3600)
+                .checks
+                .into_iter()
+                .find(|check| check.kind == StockCheckKind::Freshness)
+                .unwrap()
+                .state
+        };
+        data.price_hour = Some(4 * 3600);
+        assert_eq!(check(&data), StockCheckState::Met);
+        data.price_hour = Some(3 * 3600);
+        assert_eq!(check(&data), StockCheckState::Unmet);
+        data.price_hour = Some(11 * 3600);
+        assert_eq!(check(&data), StockCheckState::Unmet);
+        data.price_hour = None;
+        assert_eq!(check(&data), StockCheckState::Missing);
+        data.historical = true;
+        assert_eq!(check(&data), StockCheckState::Met);
     }
 }

@@ -3586,6 +3586,7 @@ pub struct ExchangeModel {
     pub analysis_end_day: Option<chrono::NaiveDate>,
     /// Full UTC days verified against rollup marks by the loader, not inferred from trades.
     pub analysis_complete_days: u8,
+    pub analysis_missing_days: Vec<chrono::NaiveDate>,
     pub stock_thresholds: ptt_workflows::StockThresholds,
     /// 小时账本，由 loader 填（按水位缓存）。`None` = 历史视角，或探针的纯模型路径。
     pub ledger: Option<ExchangeLedgerModel>,
@@ -4352,6 +4353,12 @@ pub fn exchange_model(
         historical: as_of.is_some(),
         analysis_end_day,
         analysis_complete_days: 0,
+        analysis_missing_days: analysis_end_day.map_or_else(Vec::new, |end| {
+            (0..7)
+                .rev()
+                .map(|offset| end - chrono::Days::new(offset))
+                .collect()
+        }),
         ledger: None,
         window_hours: None,
     })
@@ -4454,13 +4461,17 @@ pub fn apply_exchange_analysis_coverage(
         return;
     };
     let start = end - chrono::Days::new(6);
-    model.analysis_complete_days = marks
+    let complete: std::collections::BTreeSet<_> = marks
         .iter()
         .filter(|mark| mark.hour_count == 24)
         .filter_map(|mark| chrono::NaiveDate::parse_from_str(&mark.utc_day, "%Y-%m-%d").ok())
         .filter(|day| (start..=end).contains(day))
-        .collect::<std::collections::BTreeSet<_>>()
-        .len() as u8;
+        .collect();
+    model.analysis_complete_days = complete.len() as u8;
+    model.analysis_missing_days = (0..7)
+        .map(|offset| start + chrono::Days::new(offset))
+        .filter(|day| !complete.contains(day))
+        .collect();
 }
 
 /// Same dated metrics as the desktop view, so the probe cannot acquire its own formula.
@@ -4481,6 +4492,18 @@ pub fn render_exchange_analysis(
         pick(language, "complete days", "完整日期"),
         model.analysis_complete_days
     )];
+    if !model.analysis_missing_days.is_empty() {
+        lines.push(format!(
+            "{}: {}",
+            pick(language, "incomplete UTC days", "不完整的 UTC 日期"),
+            model
+                .analysis_missing_days
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
     let price = |value: Option<&ptt_trade_domain::Ratio>| {
         value.map_or_else(
             || "-".to_owned(),
@@ -4576,6 +4599,35 @@ pub fn render_exchange_analysis(
                 |sample| format!("{} {}", sample.anchor_units, model.anchor_asset_id)
             )
         ));
+        let assessment = ptt_workflows::stock_assessment(
+            analysis,
+            row.stock_use,
+            &model.stock_thresholds,
+            model.analysis_complete_days,
+            now_hour,
+        );
+        lines.push(format!(
+            "  {}",
+            crate::exchange_stock::analysis_summary(
+                analysis,
+                language,
+                model.anchor_asset_id.as_str()
+            )
+        ));
+        for check in crate::exchange_stock::assessment_details(
+            &assessment,
+            language,
+            model.anchor_asset_id.as_str(),
+        ) {
+            let state = match check.state {
+                ptt_workflows::StockCheckState::Met => pick(language, "met", "满足"),
+                ptt_workflows::StockCheckState::Unmet => pick(language, "not met", "未满足"),
+                ptt_workflows::StockCheckState::Missing => {
+                    pick(language, "insufficient data", "数据不足")
+                }
+            };
+            lines.push(format!("  {} [{}]: {}", check.label, state, check.detail));
+        }
     }
     lines
 }
@@ -8277,6 +8329,7 @@ mod exchange_analysis_model_tests {
             assert_eq!(analysis.vs_median_bps, Some(-2_000));
             assert_eq!(analysis.units_change_bps, Some(0));
             assert_eq!(model.analysis_complete_days, 0);
+            assert_eq!(model.analysis_missing_days.len(), 7);
             let mut marks: Vec<_> = (13..=19)
                 .map(|number| ptt_storage::ExchangeDayMark {
                     utc_day: day(number).to_string(),
@@ -8288,9 +8341,11 @@ mod exchange_analysis_model_tests {
             apply_exchange_analysis_coverage(&mut model, &marks);
             // Pair traded only two hours; the complete-day evidence belongs to the whole feed.
             assert_eq!(model.analysis_complete_days, 7);
+            assert!(model.analysis_missing_days.is_empty());
             marks[0].hour_count = 12;
             apply_exchange_analysis_coverage(&mut model, &marks);
             assert_eq!(model.analysis_complete_days, 6);
+            assert_eq!(model.analysis_missing_days, vec![day(13)]);
         }
     }
 

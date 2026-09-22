@@ -55,7 +55,8 @@ pub mod domain {
     pub use ptt_workflows::{
         FocusCoverage, FocusCoverageStatus, FocusRole, FocusScopeStatus, MIN_DAILY_PRICING_UNITS,
         MIN_HOURLY_PRICING_UNITS, ProbeCandidate, ProbePriority, ProbeReason, RadarDiagnostics,
-        RadarItem, RadarItemKind, RadarReason, StockSignal, StockThresholds, StockUse,
+        RadarItem, RadarItemKind, RadarReason, StockAssessment, StockCheck, StockCheckKind,
+        StockCheckState, StockCheckValue, StockSignal, StockThresholds, StockUse, stock_assessment,
         stock_signal,
     };
 }

@@ -5,7 +5,9 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_component::{Sizable, Size, StyledExt as _, input::Input};
-use ptt_runtime::domain::{ExchangePriceSource, StockSignal, StockUse, stock_signal};
+use ptt_runtime::domain::{
+    ExchangePriceSource, StockCheckState, StockSignal, StockUse, stock_assessment, stock_signal,
+};
 use ptt_runtime::reports::{ExchangeModel, ExchangeRow};
 
 use super::exchange::{compact_amount, ratio_text, signed_percent};
@@ -258,13 +260,10 @@ impl AppShell {
                         .text_color(c(TEXT_META)),
                     )
                     .child(
-                        mono(format!(
-                            "{} {} · {} {} · {}",
-                            text.analysis_mean,
-                            price(analysis.mean_7d.as_ref()),
-                            text.analysis_median,
-                            price(analysis.median_7d.as_ref()),
-                            crate::i18n::stock_use(text, row.stock_use)
+                        mono(ptt_runtime::exchange_stock::analysis_summary(
+                            analysis,
+                            self.language(),
+                            &self.display_name(model.anchor_asset_id.as_str()),
                         ))
                         .text_size(fs(FS_10_5))
                         .text_color(c(TEXT_META)),
@@ -375,6 +374,28 @@ impl AppShell {
                     .text_color(c(ACCENT_TEXT)),
             );
         }
+        if !model.analysis_missing_days.is_empty() {
+            context = context.child(
+                mono(ptt_runtime::report_text::fill(
+                    text.analysis_incomplete,
+                    &[&model
+                        .analysis_missing_days
+                        .iter()
+                        .map(|day| day.format("%m-%d").to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")],
+                ))
+                .text_size(fs(FS_10_5))
+                .text_color(c(DANGER_TEXT)),
+            );
+        }
+        if !model.historical && model.hours_behind > 6 {
+            context = context.child(
+                mono(text.analysis_stale_note)
+                    .text_size(fs(FS_10_5))
+                    .text_color(c(DANGER_TEXT)),
+            );
+        }
         context = context.child(
             mono(text.analysis_note)
                 .text_size(fs(FS_10_5))
@@ -423,7 +444,7 @@ impl AppShell {
             &model.anchor_asset_id,
         );
         let now = chrono::Utc::now().timestamp().div_euclid(3600) * 3600 - 3600;
-        let assessment = stock_signal(
+        let assessment = stock_assessment(
             analysis,
             row.stock_use,
             &thresholds,
@@ -457,7 +478,7 @@ impl AppShell {
             .flex_col()
             .gap_2()
             .child(
-                mono(crate::i18n::stock_signal(text, assessment))
+                mono(crate::i18n::stock_signal(text, assessment.signal))
                     .text_size(fs(FS_11_5))
                     .text_color(c(ACCENT_TEXT)),
             )
@@ -552,7 +573,7 @@ impl AppShell {
                 .iter()
                 .find(|point| point.day == day)
                 .map_or_else(
-                    || "– · –".into(),
+                    || text.analysis_check_missing.into(),
                     |point| {
                         format!(
                             "{} · {} / {} · {}",
@@ -569,35 +590,46 @@ impl AppShell {
                         )
                     },
                 );
+            let line = if model.analysis_missing_days.contains(&day) {
+                format!("{} · {line}", text.analysis_check_missing)
+            } else {
+                line
+            };
             body = body.child(kv_row(&day.format("%m-%d").to_string(), &line));
         }
         body = body.child(
-            mono(ptt_runtime::report_text::fill(
-                text.analysis_pricing_rule,
-                &[
-                    &ptt_runtime::domain::MIN_DAILY_PRICING_UNITS.to_string(),
-                    &if analysis.historical {
-                        ptt_runtime::domain::MIN_DAILY_PRICING_UNITS
-                    } else {
-                        ptt_runtime::domain::MIN_HOURLY_PRICING_UNITS
-                    }
-                    .to_string(),
-                ],
-            ))
-            .text_size(fs(FS_10_5))
-            .text_color(c(TEXT_META)),
+            mono(text.analysis_checks)
+                .text_size(fs(FS_11_5))
+                .text_color(c(TEXT_DATA)),
         );
-        body = body.child(
-            mono(ptt_runtime::report_text::fill(
-                text.analysis_rules,
-                &[
-                    &(thresholds.discount_bps / 100).to_string(),
-                    &thresholds.minimum_daily_units.to_string(),
-                ],
-            ))
-            .text_size(fs(FS_10_5))
-            .text_color(c(TEXT_META)),
-        );
+        for check in ptt_runtime::exchange_stock::assessment_details(
+            &assessment,
+            self.language(),
+            &self.display_name(model.anchor_asset_id.as_str()),
+        ) {
+            let (status, tone) = match check.state {
+                StockCheckState::Met => (text.analysis_check_met, ACCENT_TEXT),
+                StockCheckState::Unmet => (text.analysis_check_unmet, DANGER_TEXT),
+                StockCheckState::Missing => (text.analysis_check_missing, TEXT_META),
+            };
+            body = body.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .pb_2()
+                    .child(
+                        mono(format!("{} · {}", check.label, status))
+                            .text_size(fs(FS_10_5))
+                            .text_color(c(tone)),
+                    )
+                    .child(
+                        mono(check.detail)
+                            .text_size(fs(FS_10_5))
+                            .text_color(c(TEXT_META)),
+                    ),
+            );
+        }
         self.exchange_detail_panel(row.asset_id.as_str(), cx)
             .min_h(px(0.))
             .child(scrollable(body, "exchange-stock-detail"))
