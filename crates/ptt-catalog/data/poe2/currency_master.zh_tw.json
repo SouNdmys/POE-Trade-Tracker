@@ -1076,6 +1076,38 @@
     "aliases": []
   },
   {
+    "id": "lavish_wombgift",
+    "name_zh_tw": "奢華之胎贈",
+    "name_en": "Lavish Wombgift",
+    "aliases": []
+  },
+  {
+    "id": "ornate_wombgift",
+    "name_zh_tw": "華麗之胎贈",
+    "name_en": "Ornate Wombgift",
+    "aliases": []
+  },
+  {
+    "id": "banded_wombgift",
+    "name_zh_tw": "捆扎之胎贈",
+    "name_en": "Banded Wombgift",
+    "aliases": [
+      "捆紮之胎贈"
+    ]
+  },
+  {
+    "id": "signet_wombgift",
+    "name_zh_tw": "圖章之胎贈",
+    "name_en": "Signet Wombgift",
+    "aliases": []
+  },
+  {
+    "id": "revelatory_wombgift",
+    "name_zh_tw": "啟示之胎贈",
+    "name_en": "Revelatory Wombgift",
+    "aliases": []
+  },
+  {
     "id": "broken_jawbone",
     "name_zh_tw": "破碎的顎骨",
     "name_en": "Gnawed Jawbone",
@@ -1483,6 +1515,60 @@
     "id": "azmeri_vault_key",
     "name_zh_tw": "阿茲莫里的寶庫鑰匙",
     "name_en": "Azmeri Reliquary Key",
+    "aliases": []
+  },
+  {
+    "id": "idol_of_estazunti",
+    "name_zh_tw": "艾斯祖太之偶",
+    "name_en": "Idol of Estazunti",
+    "aliases": []
+  },
+  {
+    "id": "runic_splinter",
+    "name_zh_tw": "符文斷片",
+    "name_en": "Runic Splinter",
+    "aliases": []
+  },
+  {
+    "id": "primary_calamity_fragment",
+    "name_zh_tw": "第一災厄碎片",
+    "name_en": "Primary Calamity Fragment",
+    "aliases": []
+  },
+  {
+    "id": "secondary_calamity_fragment",
+    "name_zh_tw": "第二災厄碎片",
+    "name_en": "Secondary Calamity Fragment",
+    "aliases": []
+  },
+  {
+    "id": "tertiary_calamity_fragment",
+    "name_zh_tw": "第三災厄碎片",
+    "name_en": "Tertiary Calamity Fragment",
+    "aliases": []
+  },
+  {
+    "id": "seviras_first_signet",
+    "name_zh_tw": "瑟薇拉的第一圖印",
+    "name_en": "Sevira's First Signet",
+    "aliases": []
+  },
+  {
+    "id": "seviras_second_signet",
+    "name_zh_tw": "瑟薇拉的第二圖印",
+    "name_en": "Sevira's Second Signet",
+    "aliases": []
+  },
+  {
+    "id": "seviras_third_signet",
+    "name_zh_tw": "瑟薇拉的第三圖印",
+    "name_en": "Sevira's Third Signet",
+    "aliases": []
+  },
+  {
+    "id": "mark_of_silas",
+    "name_zh_tw": "賽拉斯之印",
+    "name_en": "Mark of Silas",
     "aliases": []
   },
   {
@@ -2093,9 +2179,12 @@
   },
   {
     "id": "rune_of_acrobatics",
-    "name_zh_tw": "崇敬巧技符文",
-    "name_en": "Rune of Acrobatics",
-    "aliases": []
+    "name_zh_tw": "崇敬解放符文",
+    "name_en": "Rune of Liberation",
+    "aliases": [
+      "崇敬巧技符文",
+      "Rune of Acrobatics"
+    ]
   },
   {
     "id": "rune_of_culmination",
@@ -2368,6 +2457,24 @@
     "aliases": []
   },
   {
+    "id": "ancient_rune_of_extraction",
+    "name_zh_tw": "遠古榨取符文",
+    "name_en": "Ancient Rune of Extraction",
+    "aliases": []
+  },
+  {
+    "id": "ancient_rune_of_blades",
+    "name_zh_tw": "遠古刀刃符文",
+    "name_en": "Ancient Rune of Blades",
+    "aliases": []
+  },
+  {
+    "id": "ancient_rune_of_mechanism",
+    "name_zh_tw": "遠古機關符文",
+    "name_en": "Ancient Rune of Mechanism",
+    "aliases": []
+  },
+  {
     "id": "omen_of_refreshment",
     "name_zh_tw": "刷新之兆",
     "name_en": "Omen of Refreshment",
@@ -2557,6 +2664,12 @@
     "id": "sacred_bloom",
     "name_zh_tw": "聖綻之花",
     "name_en": "Sacred Bloom",
+    "aliases": []
+  },
+  {
+    "id": "petition_splinter",
+    "name_zh_tw": "願力斷片",
+    "name_en": "Petition Splinter",
     "aliases": []
   },
   {
@@ -4324,6 +4437,102 @@
     "aliases": []
   },
   {
+    "id": "darktongues_reproach",
+    "name_zh_tw": "禁忌祭者的再現",
+    "name_en": "Darktongue's Reproach",
+    "aliases": []
+  },
+  {
+    "id": "greatwolfs_bane",
+    "name_zh_tw": "巨狼之災",
+    "name_en": "Greatwolf's Bane",
+    "aliases": []
+  },
+  {
+    "id": "hyrris_draw",
+    "name_zh_tw": "西里的牽引",
+    "name_en": "Hyrri's Draw",
+    "aliases": []
+  },
+  {
+    "id": "innocences_ambition",
+    "name_zh_tw": "善的雄心",
+    "name_en": "Innocence's Ambition",
+    "aliases": []
+  },
+  {
+    "id": "lundaras_gale",
+    "name_zh_tw": "倫達之風",
+    "name_en": "Lundara's Gale",
+    "aliases": []
+  },
+  {
+    "id": "meginords_pride",
+    "name_zh_tw": "梅吉諾德的驕傲",
+    "name_en": "Meginord's Pride",
+    "aliases": []
+  },
+  {
+    "id": "ngamahus_fire",
+    "name_zh_tw": "拿瑪乎之火",
+    "name_en": "Ngamahu's Fire",
+    "aliases": []
+  },
+  {
+    "id": "seviras_devotion",
+    "name_zh_tw": "瑟薇拉的虔誠",
+    "name_en": "Sevira's Devotion",
+    "aliases": []
+  },
+  {
+    "id": "seviras_malice",
+    "name_zh_tw": "瑟薇拉的怨恨",
+    "name_en": "Sevira's Malice",
+    "aliases": []
+  },
+  {
+    "id": "silas_hunger",
+    "name_zh_tw": "賽拉斯的饑渴",
+    "name_en": "Silas' Hunger",
+    "aliases": []
+  },
+  {
+    "id": "sins_lament",
+    "name_zh_tw": "罪的哀嘆",
+    "name_en": "Sin's Lament",
+    "aliases": []
+  },
+  {
+    "id": "solerais_spite",
+    "name_zh_tw": "索拉萊的憎恨",
+    "name_en": "Solerai's Spite",
+    "aliases": []
+  },
+  {
+    "id": "viridis_lead",
+    "name_zh_tw": "維里迪的指引",
+    "name_en": "Viridi's Lead",
+    "aliases": []
+  },
+  {
+    "id": "atziris_call",
+    "name_zh_tw": "阿茲里的呼喚",
+    "name_en": "Atziri's Call",
+    "aliases": []
+  },
+  {
+    "id": "dreamers_knell",
+    "name_zh_tw": "幻夢者的喪鐘",
+    "name_en": "Dreamer's Knell",
+    "aliases": []
+  },
+  {
+    "id": "styrns_anthem",
+    "name_zh_tw": "斯塔恩的贊歌",
+    "name_en": "Styrn's Anthem",
+    "aliases": []
+  },
+  {
     "id": "thaumaturgic_flux_level_5",
     "name_zh_tw": "奇術熔劑（等級5）",
     "name_en": "Thaumaturgic Flux (Level 5)",
@@ -4710,5 +4919,113 @@
     "aliases": [
       "奇術溶劑（等級4）"
     ]
+  },
+  {
+    "id": "crimson_iron",
+    "name_zh_tw": "腥紅鐵錠",
+    "name_en": "Crimson Iron",
+    "aliases": []
+  },
+  {
+    "id": "sanguine_iron",
+    "name_zh_tw": "緋紅鐵錠",
+    "name_en": "Sanguine Iron",
+    "aliases": []
+  },
+  {
+    "id": "sovereign_iron",
+    "name_zh_tw": "君王鐵錠",
+    "name_en": "Sovereign Iron",
+    "aliases": []
+  },
+  {
+    "id": "sanguar_resin",
+    "name_zh_tw": "腥紅銅錠",
+    "name_en": "Sanguar Resin",
+    "aliases": []
+  },
+  {
+    "id": "scarlet_hide",
+    "name_zh_tw": "鮮紅皮革",
+    "name_en": "Scarlet Hide",
+    "aliases": []
+  },
+  {
+    "id": "incurable_hide",
+    "name_zh_tw": "無救皮革",
+    "name_en": "Incurable Hide",
+    "aliases": []
+  },
+  {
+    "id": "undying_hide",
+    "name_zh_tw": "不死皮革",
+    "name_en": "Undying Hide",
+    "aliases": []
+  },
+  {
+    "id": "sanguar_thread",
+    "name_zh_tw": "腥紅皮革",
+    "name_en": "Sanguar Thread",
+    "aliases": []
+  },
+  {
+    "id": "vermilion_gold",
+    "name_zh_tw": "朱紅金錠",
+    "name_en": "Vermilion Gold",
+    "aliases": []
+  },
+  {
+    "id": "auric_gold",
+    "name_zh_tw": "燦燿金錠",
+    "name_en": "Auric Gold",
+    "aliases": []
+  },
+  {
+    "id": "eternal_gold",
+    "name_zh_tw": "永恆金錠",
+    "name_en": "Eternal Gold",
+    "aliases": []
+  },
+  {
+    "id": "sanguar_oil",
+    "name_zh_tw": "腥紅銀錠",
+    "name_en": "Sanguar Oil",
+    "aliases": []
+  },
+  {
+    "id": "raw_bloodstone",
+    "name_zh_tw": "粗劣血石",
+    "name_en": "Raw Bloodstone",
+    "aliases": []
+  },
+  {
+    "id": "bloodvial_of_komaki",
+    "name_zh_tw": "科馬凱的血瓶",
+    "name_en": "Bloodvial of Komaki",
+    "aliases": []
+  },
+  {
+    "id": "bloodvial_of_eldra",
+    "name_zh_tw": "艾爾德拉的血瓶",
+    "name_en": "Bloodvial of Eldra",
+    "aliases": []
+  },
+  {
+    "id": "bloodvial_of_rithva",
+    "name_zh_tw": "瑞瑟瓦的血瓶",
+    "name_en": "Bloodvial of Rithva",
+    "aliases": []
+  },
+  {
+    "id": "bloodvial_of_sevira",
+    "name_zh_tw": "瑟薇拉的血瓶",
+    "name_en": "Bloodvial of Sevira",
+    "aliases": []
+  },
+  {
+    "id": "bloodstone_of_sevira",
+    "name_zh_tw": "瑟薇拉的血石",
+    "name_en": "Bloodstone of Sevira",
+    "aliases": []
   }
 ]

@@ -716,6 +716,26 @@
     "category": "裂痕聯盟"
   },
   {
+    "id": "lavish_wombgift",
+    "category": "裂痕聯盟"
+  },
+  {
+    "id": "ornate_wombgift",
+    "category": "裂痕聯盟"
+  },
+  {
+    "id": "banded_wombgift",
+    "category": "裂痕聯盟"
+  },
+  {
+    "id": "signet_wombgift",
+    "category": "裂痕聯盟"
+  },
+  {
+    "id": "revelatory_wombgift",
+    "category": "裂痕聯盟"
+  },
+  {
     "id": "broken_jawbone",
     "category": "深淵"
   },
@@ -981,6 +1001,42 @@
   },
   {
     "id": "azmeri_vault_key",
+    "category": "碎片"
+  },
+  {
+    "id": "idol_of_estazunti",
+    "category": "碎片"
+  },
+  {
+    "id": "runic_splinter",
+    "category": "碎片"
+  },
+  {
+    "id": "primary_calamity_fragment",
+    "category": "碎片"
+  },
+  {
+    "id": "secondary_calamity_fragment",
+    "category": "碎片"
+  },
+  {
+    "id": "tertiary_calamity_fragment",
+    "category": "碎片"
+  },
+  {
+    "id": "seviras_first_signet",
+    "category": "碎片"
+  },
+  {
+    "id": "seviras_second_signet",
+    "category": "碎片"
+  },
+  {
+    "id": "seviras_third_signet",
+    "category": "碎片"
+  },
+  {
+    "id": "mark_of_silas",
     "category": "碎片"
   },
   {
@@ -1572,6 +1628,18 @@
     "category": "符文"
   },
   {
+    "id": "ancient_rune_of_extraction",
+    "category": "符文"
+  },
+  {
+    "id": "ancient_rune_of_blades",
+    "category": "符文"
+  },
+  {
+    "id": "ancient_rune_of_mechanism",
+    "category": "符文"
+  },
+  {
     "id": "omen_of_refreshment",
     "category": "祭祀"
   },
@@ -1693,6 +1761,10 @@
   },
   {
     "id": "sacred_bloom",
+    "category": "祭祀"
+  },
+  {
+    "id": "petition_splinter",
     "category": "祭祀"
   },
   {
@@ -2532,6 +2604,70 @@
     "category": "寶石"
   },
   {
+    "id": "darktongues_reproach",
+    "category": "寶石"
+  },
+  {
+    "id": "greatwolfs_bane",
+    "category": "寶石"
+  },
+  {
+    "id": "hyrris_draw",
+    "category": "寶石"
+  },
+  {
+    "id": "innocences_ambition",
+    "category": "寶石"
+  },
+  {
+    "id": "lundaras_gale",
+    "category": "寶石"
+  },
+  {
+    "id": "meginords_pride",
+    "category": "寶石"
+  },
+  {
+    "id": "ngamahus_fire",
+    "category": "寶石"
+  },
+  {
+    "id": "seviras_devotion",
+    "category": "寶石"
+  },
+  {
+    "id": "seviras_malice",
+    "category": "寶石"
+  },
+  {
+    "id": "silas_hunger",
+    "category": "寶石"
+  },
+  {
+    "id": "sins_lament",
+    "category": "寶石"
+  },
+  {
+    "id": "solerais_spite",
+    "category": "寶石"
+  },
+  {
+    "id": "viridis_lead",
+    "category": "寶石"
+  },
+  {
+    "id": "atziris_call",
+    "category": "寶石"
+  },
+  {
+    "id": "dreamers_knell",
+    "category": "寶石"
+  },
+  {
+    "id": "styrns_anthem",
+    "category": "寶石"
+  },
+  {
     "id": "thaumaturgic_flux_level_5",
     "category": "死境探險"
   },
@@ -2762,5 +2898,77 @@
   {
     "id": "thaumaturgic_flux_level_4",
     "category": "死境探險"
+  },
+  {
+    "id": "crimson_iron",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "sanguine_iron",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "sovereign_iron",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "sanguar_resin",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "scarlet_hide",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "incurable_hide",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "undying_hide",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "sanguar_thread",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "vermilion_gold",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "auric_gold",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "eternal_gold",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "sanguar_oil",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "raw_bloodstone",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "bloodvial_of_komaki",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "bloodvial_of_eldra",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "bloodvial_of_rithva",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "bloodvial_of_sevira",
+    "category": "熔爐標記 & 鮮血標記"
+  },
+  {
+    "id": "bloodstone_of_sevira",
+    "category": "熔爐標記 & 鮮血標記"
   }
 ]

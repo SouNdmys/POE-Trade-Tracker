@@ -13,7 +13,7 @@ use ptt_core::Game;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-/// Embedded POE2 catalog: 691 currency-exchange assets transcribed from poe2db
+/// Embedded POE2 catalog: 743 currency-exchange assets transcribed from poe2db
 /// (Traditional Chinese primary, English secondary), carried over from
 /// POE2-Trade-Tracker-Electron `data/currencies/currency_master.zh_tw.json`.
 ///
@@ -24,8 +24,8 @@ use sha2::{Digest, Sha256};
 /// weight in every build.
 pub const POE2_CATALOG_JSON: &str = include_str!("../data/poe2/currency_master.zh_tw.json");
 pub const POE2_CATALOG_SHA256: &str =
-    "5e5ebdce2cfff8ddf09b4993edf93d2194858030838dbd89ffc96da31cc2afd5";
-pub const POE2_CATALOG_ENTRIES: usize = 691;
+    "7040fcf47425166d2992653b3926e95110f4b1ad040c7d0b1213789a7055def5";
+pub const POE2_CATALOG_ENTRIES: usize = 743;
 
 /// POE1 catalog: 1,047 assets across 16 categories, transcribed from in-game
 /// selector screenshots in both languages.

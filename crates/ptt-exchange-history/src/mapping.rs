@@ -74,7 +74,7 @@ pub fn index(game: Game) -> Result<BTreeMap<String, String>, serde_json::Error> 
 /// 来源是 catalog 旁的 transcription-order.json（那份文件不进二进制：
 /// catalog 只回答"这个名字是哪个资产"，分类是这里的事）。生成命令：
 /// 读 order 文件、只留 id 与 in_game_category、写成本文件，和 ggg_paths.json
-/// 同一批。POE2 的标签是繁中原文（14 类），POE1 的 order 文件本来就是英文 slug（16 类）。
+/// 同一批。POE2 的标签是繁中原文（15 类），POE1 的 order 文件本来就是英文 slug（16 类）。
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CategoryEntry {
@@ -113,6 +113,7 @@ pub fn category_order(game: Game) -> &'static [&'static str] {
             "breach",
             "abyss",
             "temple",
+            "forgemark",
         ],
         Game::Poe1 => &[
             "allflame",
@@ -155,6 +156,7 @@ pub fn category_slug(game: Game, label: &str) -> &'static str {
             "裂痕聯盟" => "breach",
             "深淵" => "abyss",
             "阿茲里的神廟" => "temple",
+            "熔爐標記 & 鮮血標記" => "forgemark",
             _ => "other",
         },
         Game::Poe1 => match label {

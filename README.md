@@ -473,7 +473,7 @@ in-game item names this program matches against are theirs.
 
 Where the data came from:
 
-- The **PoE 2 catalogue** (691 currency-exchange assets) was transcribed from **poe2db**, a
+- The **PoE 2 catalogue** (743 currency-exchange assets) was transcribed from **poe2db**, a
   third-party fan database. The **PoE 1 catalogue** (1,047 assets) was transcribed from
   in-game selector screenshots in both languages. Each entry carries four fields — id,
   Traditional Chinese name, English name, aliases — and nothing else: no icons, no artwork, no
