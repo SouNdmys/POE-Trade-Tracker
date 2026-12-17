@@ -70,6 +70,116 @@
     "note": "Breachlord Sac"
   },
   {
+    "path": "Metadata/Items/Currency/Conquerors/EzomyteKey",
+    "asset_id": "seviras_first_signet",
+    "note": "Sevira's First Signet"
+  },
+  {
+    "path": "Metadata/Items/Currency/Conquerors/KaruiKey",
+    "asset_id": "seviras_third_signet",
+    "note": "Sevira's Third Signet"
+  },
+  {
+    "path": "Metadata/Items/Currency/Conquerors/MarakethKey",
+    "asset_id": "seviras_second_signet",
+    "note": "Sevira's Second Signet"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsBloodmoon",
+    "asset_id": "mark_of_silas",
+    "note": "Mark of Silas"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeArmour",
+    "asset_id": "incurable_hide",
+    "note": "Incurable Hide"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeArmourHigh",
+    "asset_id": "undying_hide",
+    "note": "Undying Hide"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeArmourLow",
+    "asset_id": "scarlet_hide",
+    "note": "Scarlet Hide"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeArmourModTier",
+    "asset_id": "sanguar_thread",
+    "note": "Sanguar Thread"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeEzomyte",
+    "asset_id": "bloodvial_of_eldra",
+    "note": "Bloodvial of Eldra"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeJewel",
+    "asset_id": "raw_bloodstone",
+    "note": "Raw Bloodstone"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeJewellery",
+    "asset_id": "auric_gold",
+    "note": "Auric Gold"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeJewelleryHigh",
+    "asset_id": "eternal_gold",
+    "note": "Eternal Gold"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeJewelleryLow",
+    "asset_id": "vermilion_gold",
+    "note": "Vermilion Gold"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeJewelleryModTier",
+    "asset_id": "sanguar_oil",
+    "note": "Sanguar Oil"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeKarui",
+    "asset_id": "bloodvial_of_komaki",
+    "note": "Bloodvial of Komaki"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeMaraketh",
+    "asset_id": "bloodvial_of_rithva",
+    "note": "Bloodvial of Rithva"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeVampireJewel",
+    "asset_id": "bloodstone_of_sevira",
+    "note": "Bloodstone of Sevira"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeVampireJewellery",
+    "asset_id": "bloodvial_of_sevira",
+    "note": "Bloodvial of Sevira"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeWeapon",
+    "asset_id": "sanguine_iron",
+    "note": "Sanguine Iron"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeWeaponHigh",
+    "asset_id": "sovereign_iron",
+    "note": "Sovereign Iron"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeWeaponLow",
+    "asset_id": "crimson_iron",
+    "note": "Crimson Iron"
+  },
+  {
+    "path": "Metadata/Items/Currency/ConquerorsReforgeWeaponModTier",
+    "asset_id": "sanguar_resin",
+    "note": "Sanguar Resin"
+  },
+  {
     "path": "Metadata/Items/Currency/CurrencyAddEquipmentSocket",
     "asset_id": "artificers_orb",
     "note": "Artificer's Orb"
@@ -1505,6 +1615,11 @@
     "note": "Atziri's Allure"
   },
   {
+    "path": "Metadata/Items/Gem/SupportGemAtzirisCall",
+    "asset_id": "atziris_call",
+    "note": "Atziri's Call"
+  },
+  {
     "path": "Metadata/Items/Gem/SupportGemAtzirisCommunion",
     "asset_id": "atziris_communion",
     "note": "Atziri's Communion"
@@ -1540,6 +1655,11 @@
     "note": "Daresso's Passion"
   },
   {
+    "path": "Metadata/Items/Gem/SupportGemDarktonguesReproach",
+    "asset_id": "darktongues_reproach",
+    "note": "Darktongue's Reproach"
+  },
+  {
     "path": "Metadata/Items/Gem/SupportGemDiallasDesire",
     "asset_id": "dialla_desire",
     "note": "Dialla's Desire"
@@ -1548,6 +1668,11 @@
     "path": "Metadata/Items/Gem/SupportGemDoedresUndoing",
     "asset_id": "doedres_undoing",
     "note": "Doedre's Undoing"
+  },
+  {
+    "path": "Metadata/Items/Gem/SupportGemDreamersKnell",
+    "asset_id": "dreamers_knell",
+    "note": "Dreamer's Knell"
   },
   {
     "path": "Metadata/Items/Gem/SupportGemEshsProwess",
@@ -1560,9 +1685,19 @@
     "note": "Esh's Radiance"
   },
   {
+    "path": "Metadata/Items/Gem/SupportGemFlamepierce",
+    "asset_id": "innocences_ambition",
+    "note": "Innocence's Ambition"
+  },
+  {
     "path": "Metadata/Items/Gem/SupportGemFlukeTwo",
     "asset_id": "ixchel_torment",
     "note": "Ixchel's Torment"
+  },
+  {
+    "path": "Metadata/Items/Gem/SupportGemFreezefork",
+    "asset_id": "sins_lament",
+    "note": "Sin's Lament"
   },
   {
     "path": "Metadata/Items/Gem/SupportGemGarukhansResolve",
@@ -1615,6 +1750,11 @@
     "note": "Khatal's Rejuvenation"
   },
   {
+    "path": "Metadata/Items/Gem/SupportGemKnightsAnthem",
+    "asset_id": "styrns_anthem",
+    "note": "Styrn's Anthem"
+  },
+  {
     "path": "Metadata/Items/Gem/SupportGemKulemaksDominion",
     "asset_id": "kulemak_dominion",
     "note": "Kulemak's Dominion"
@@ -1625,9 +1765,19 @@
     "note": "Kurgal's Leash"
   },
   {
+    "path": "Metadata/Items/Gem/SupportGemLundarasGale",
+    "asset_id": "lundaras_gale",
+    "note": "Lundara's Gale"
+  },
+  {
     "path": "Metadata/Items/Gem/SupportGemMedvedsFelling",
     "asset_id": "medveds_felling",
     "note": "Medved's Felling"
+  },
+  {
+    "path": "Metadata/Items/Gem/SupportGemMeginordsPride",
+    "asset_id": "meginords_pride",
+    "note": "Meginord's Pride"
   },
   {
     "path": "Metadata/Items/Gem/SupportGemMorganasTempest",
@@ -2015,6 +2165,26 @@
     "note": "Eonyr's Thunder"
   },
   {
+    "path": "Metadata/Items/Gems/SupportGemGreatwolfsBane",
+    "asset_id": "greatwolfs_bane",
+    "note": "Greatwolf's Bane"
+  },
+  {
+    "path": "Metadata/Items/Gems/SupportGemHyrrisDraw",
+    "asset_id": "hyrris_draw",
+    "note": "Hyrri's Draw"
+  },
+  {
+    "path": "Metadata/Items/Gems/SupportGemLineageViridisLead",
+    "asset_id": "viridis_lead",
+    "note": "Viridi's Lead"
+  },
+  {
+    "path": "Metadata/Items/Gems/SupportGemNgamahusFire",
+    "asset_id": "ngamahus_fire",
+    "note": "Ngamahu's Fire"
+  },
+  {
     "path": "Metadata/Items/Gems/SupportGemOisinsOath",
     "asset_id": "oisin_oath",
     "note": "Oisín's Oath"
@@ -2023,6 +2193,26 @@
     "path": "Metadata/Items/Gems/SupportGemOlrothsHubris",
     "asset_id": "olroths_hubris",
     "note": "Olroth's Hubris"
+  },
+  {
+    "path": "Metadata/Items/Gems/SupportGemSevirasDevotion",
+    "asset_id": "seviras_devotion",
+    "note": "Sevira's Devotion"
+  },
+  {
+    "path": "Metadata/Items/Gems/SupportGemSevirasMalice",
+    "asset_id": "seviras_malice",
+    "note": "Sevira's Malice"
+  },
+  {
+    "path": "Metadata/Items/Gems/SupportGemSilasHunger",
+    "asset_id": "silas_hunger",
+    "note": "Silas' Hunger"
+  },
+  {
+    "path": "Metadata/Items/Gems/SupportGemSoleraisSpite",
+    "asset_id": "solerais_spite",
+    "note": "Solerai's Spite"
   },
   {
     "path": "Metadata/Items/Gems/SupportGemUncut1",
@@ -2587,7 +2777,7 @@
   {
     "path": "Metadata/Items/SoulCores/RuneOfTheAncients16",
     "asset_id": "rune_of_acrobatics",
-    "note": "Rune of Acrobatics"
+    "note": "Rune of Liberation"
   },
   {
     "path": "Metadata/Items/SoulCores/RuneOfTheAncients17",
@@ -2643,6 +2833,21 @@
     "path": "Metadata/Items/SoulCores/RuneOfTheAncients26",
     "asset_id": "rune_of_confrontation",
     "note": "Rune of Confrontation"
+  },
+  {
+    "path": "Metadata/Items/SoulCores/RuneOfTheAncients27",
+    "asset_id": "ancient_rune_of_extraction",
+    "note": "Ancient Rune of Extraction"
+  },
+  {
+    "path": "Metadata/Items/SoulCores/RuneOfTheAncients28",
+    "asset_id": "ancient_rune_of_blades",
+    "note": "Ancient Rune of Blades"
+  },
+  {
+    "path": "Metadata/Items/SoulCores/RuneOfTheAncients29",
+    "asset_id": "ancient_rune_of_mechanism",
+    "note": "Ancient Rune of Mechanism"
   },
   {
     "path": "Metadata/Items/SoulCores/RuneOfTheAncients3",
