@@ -113,7 +113,7 @@ pub fn category_order(game: Game) -> &'static [&'static str] {
             "breach",
             "abyss",
             "temple",
-            "forgemark",
+            "conquerors",
         ],
         Game::Poe1 => &[
             "allflame",
@@ -156,7 +156,7 @@ pub fn category_slug(game: Game, label: &str) -> &'static str {
             "裂痕聯盟" => "breach",
             "深淵" => "abyss",
             "阿茲里的神廟" => "temple",
-            "熔爐標記 & 鮮血標記" => "forgemark",
+            "征服者" => "conquerors",
             _ => "other",
         },
         Game::Poe1 => match label {

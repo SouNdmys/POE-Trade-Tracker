@@ -1280,26 +1280,6 @@
     "trade_list_order": 28
   },
   {
-    "id": "seviras_first_signet",
-    "in_game_category": "碎片",
-    "trade_list_order": 29
-  },
-  {
-    "id": "seviras_second_signet",
-    "in_game_category": "碎片",
-    "trade_list_order": 30
-  },
-  {
-    "id": "seviras_third_signet",
-    "in_game_category": "碎片",
-    "trade_list_order": 31
-  },
-  {
-    "id": "mark_of_silas",
-    "in_game_category": "碎片",
-    "trade_list_order": 32
-  },
-  {
     "id": "lesser_desert_rune",
     "in_game_category": "符文",
     "trade_list_order": 1
@@ -3625,93 +3605,113 @@
     "trade_list_order": 58
   },
   {
-    "id": "crimson_iron",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "sanguar_resin",
+    "in_game_category": "征服者",
     "trade_list_order": 1
   },
   {
-    "id": "sanguine_iron",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "sanguar_thread",
+    "in_game_category": "征服者",
     "trade_list_order": 2
   },
   {
-    "id": "sovereign_iron",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "sanguar_oil",
+    "in_game_category": "征服者",
     "trade_list_order": 3
   },
   {
-    "id": "sanguar_resin",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "crimson_iron",
+    "in_game_category": "征服者",
     "trade_list_order": 4
   },
   {
-    "id": "scarlet_hide",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "sanguine_iron",
+    "in_game_category": "征服者",
     "trade_list_order": 5
   },
   {
-    "id": "incurable_hide",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "sovereign_iron",
+    "in_game_category": "征服者",
     "trade_list_order": 6
   },
   {
-    "id": "undying_hide",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "scarlet_hide",
+    "in_game_category": "征服者",
     "trade_list_order": 7
   },
   {
-    "id": "sanguar_thread",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "incurable_hide",
+    "in_game_category": "征服者",
     "trade_list_order": 8
   },
   {
-    "id": "vermilion_gold",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "undying_hide",
+    "in_game_category": "征服者",
     "trade_list_order": 9
   },
   {
-    "id": "auric_gold",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "vermilion_gold",
+    "in_game_category": "征服者",
     "trade_list_order": 10
   },
   {
-    "id": "eternal_gold",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "auric_gold",
+    "in_game_category": "征服者",
     "trade_list_order": 11
   },
   {
-    "id": "sanguar_oil",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "eternal_gold",
+    "in_game_category": "征服者",
     "trade_list_order": 12
   },
   {
     "id": "raw_bloodstone",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "in_game_category": "征服者",
     "trade_list_order": 13
   },
   {
     "id": "bloodvial_of_komaki",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "in_game_category": "征服者",
     "trade_list_order": 14
   },
   {
     "id": "bloodvial_of_eldra",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "in_game_category": "征服者",
     "trade_list_order": 15
   },
   {
     "id": "bloodvial_of_rithva",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "in_game_category": "征服者",
     "trade_list_order": 16
   },
   {
     "id": "bloodvial_of_sevira",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "in_game_category": "征服者",
     "trade_list_order": 17
   },
   {
-    "id": "bloodstone_of_sevira",
-    "in_game_category": "熔爐標記 & 鮮血標記",
+    "id": "seviras_first_signet",
+    "in_game_category": "征服者",
     "trade_list_order": 18
+  },
+  {
+    "id": "seviras_second_signet",
+    "in_game_category": "征服者",
+    "trade_list_order": 19
+  },
+  {
+    "id": "seviras_third_signet",
+    "in_game_category": "征服者",
+    "trade_list_order": 20
+  },
+  {
+    "id": "mark_of_silas",
+    "in_game_category": "征服者",
+    "trade_list_order": 21
+  },
+  {
+    "id": "bloodstone_of_sevira",
+    "in_game_category": "征服者",
+    "trade_list_order": 22
   }
 ]

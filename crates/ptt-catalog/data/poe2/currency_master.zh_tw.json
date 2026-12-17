@@ -1548,30 +1548,6 @@
     "aliases": []
   },
   {
-    "id": "seviras_first_signet",
-    "name_zh_tw": "瑟薇拉的第一圖印",
-    "name_en": "Sevira's First Signet",
-    "aliases": []
-  },
-  {
-    "id": "seviras_second_signet",
-    "name_zh_tw": "瑟薇拉的第二圖印",
-    "name_en": "Sevira's Second Signet",
-    "aliases": []
-  },
-  {
-    "id": "seviras_third_signet",
-    "name_zh_tw": "瑟薇拉的第三圖印",
-    "name_en": "Sevira's Third Signet",
-    "aliases": []
-  },
-  {
-    "id": "mark_of_silas",
-    "name_zh_tw": "賽拉斯之印",
-    "name_en": "Mark of Silas",
-    "aliases": []
-  },
-  {
     "id": "lesser_desert_rune",
     "name_zh_tw": "低階沙漠符文",
     "name_en": "Lesser Desert Rune",
@@ -4921,6 +4897,24 @@
     ]
   },
   {
+    "id": "sanguar_resin",
+    "name_zh_tw": "腥紅銅錠",
+    "name_en": "Sanguar Resin",
+    "aliases": []
+  },
+  {
+    "id": "sanguar_thread",
+    "name_zh_tw": "腥紅皮革",
+    "name_en": "Sanguar Thread",
+    "aliases": []
+  },
+  {
+    "id": "sanguar_oil",
+    "name_zh_tw": "腥紅銀錠",
+    "name_en": "Sanguar Oil",
+    "aliases": []
+  },
+  {
     "id": "crimson_iron",
     "name_zh_tw": "腥紅鐵錠",
     "name_en": "Crimson Iron",
@@ -4936,12 +4930,6 @@
     "id": "sovereign_iron",
     "name_zh_tw": "君王鐵錠",
     "name_en": "Sovereign Iron",
-    "aliases": []
-  },
-  {
-    "id": "sanguar_resin",
-    "name_zh_tw": "腥紅銅錠",
-    "name_en": "Sanguar Resin",
     "aliases": []
   },
   {
@@ -4963,12 +4951,6 @@
     "aliases": []
   },
   {
-    "id": "sanguar_thread",
-    "name_zh_tw": "腥紅皮革",
-    "name_en": "Sanguar Thread",
-    "aliases": []
-  },
-  {
     "id": "vermilion_gold",
     "name_zh_tw": "朱紅金錠",
     "name_en": "Vermilion Gold",
@@ -4984,12 +4966,6 @@
     "id": "eternal_gold",
     "name_zh_tw": "永恆金錠",
     "name_en": "Eternal Gold",
-    "aliases": []
-  },
-  {
-    "id": "sanguar_oil",
-    "name_zh_tw": "腥紅銀錠",
-    "name_en": "Sanguar Oil",
     "aliases": []
   },
   {
@@ -5020,6 +4996,30 @@
     "id": "bloodvial_of_sevira",
     "name_zh_tw": "瑟薇拉的血瓶",
     "name_en": "Bloodvial of Sevira",
+    "aliases": []
+  },
+  {
+    "id": "seviras_first_signet",
+    "name_zh_tw": "瑟薇拉的第一圖印",
+    "name_en": "Sevira's First Signet",
+    "aliases": []
+  },
+  {
+    "id": "seviras_second_signet",
+    "name_zh_tw": "瑟薇拉的第二圖印",
+    "name_en": "Sevira's Second Signet",
+    "aliases": []
+  },
+  {
+    "id": "seviras_third_signet",
+    "name_zh_tw": "瑟薇拉的第三圖印",
+    "name_en": "Sevira's Third Signet",
+    "aliases": []
+  },
+  {
+    "id": "mark_of_silas",
+    "name_zh_tw": "賽拉斯之印",
+    "name_en": "Mark of Silas",
     "aliases": []
   },
   {

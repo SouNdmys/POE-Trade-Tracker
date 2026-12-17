@@ -473,8 +473,10 @@ in-game item names this program matches against are theirs.
 
 Where the data came from:
 
-- The **PoE 2 catalogue** (743 currency-exchange assets) was transcribed from **poe2db**, a
-  third-party fan database. The **PoE 1 catalogue** (1,047 assets) was transcribed from
+- The **PoE 2 catalogue** (743 currency-exchange assets) began as a transcription from
+  **poe2db**, a third-party fan database; since 1.0 its names come from the official trade
+  site's static data (English and Traditional Chinese), with poe2db used only to pair each
+  exchange item path with its name. The **PoE 1 catalogue** (1,047 assets) was transcribed from
   in-game selector screenshots in both languages. Each entry carries four fields — id,
   Traditional Chinese name, English name, aliases — and nothing else: no icons, no artwork, no
   item descriptions, no game mechanics. Anything describing what a currency *does* in game

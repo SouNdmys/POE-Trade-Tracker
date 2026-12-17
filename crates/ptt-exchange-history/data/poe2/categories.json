@@ -1024,22 +1024,6 @@
     "category": "碎片"
   },
   {
-    "id": "seviras_first_signet",
-    "category": "碎片"
-  },
-  {
-    "id": "seviras_second_signet",
-    "category": "碎片"
-  },
-  {
-    "id": "seviras_third_signet",
-    "category": "碎片"
-  },
-  {
-    "id": "mark_of_silas",
-    "category": "碎片"
-  },
-  {
     "id": "lesser_desert_rune",
     "category": "符文"
   },
@@ -2900,75 +2884,91 @@
     "category": "死境探險"
   },
   {
-    "id": "crimson_iron",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
-    "id": "sanguine_iron",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
-    "id": "sovereign_iron",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
     "id": "sanguar_resin",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
-    "id": "scarlet_hide",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
-    "id": "incurable_hide",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
-    "id": "undying_hide",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
   },
   {
     "id": "sanguar_thread",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
-    "id": "vermilion_gold",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
-    "id": "auric_gold",
-    "category": "熔爐標記 & 鮮血標記"
-  },
-  {
-    "id": "eternal_gold",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
   },
   {
     "id": "sanguar_oil",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
+  },
+  {
+    "id": "crimson_iron",
+    "category": "征服者"
+  },
+  {
+    "id": "sanguine_iron",
+    "category": "征服者"
+  },
+  {
+    "id": "sovereign_iron",
+    "category": "征服者"
+  },
+  {
+    "id": "scarlet_hide",
+    "category": "征服者"
+  },
+  {
+    "id": "incurable_hide",
+    "category": "征服者"
+  },
+  {
+    "id": "undying_hide",
+    "category": "征服者"
+  },
+  {
+    "id": "vermilion_gold",
+    "category": "征服者"
+  },
+  {
+    "id": "auric_gold",
+    "category": "征服者"
+  },
+  {
+    "id": "eternal_gold",
+    "category": "征服者"
   },
   {
     "id": "raw_bloodstone",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
   },
   {
     "id": "bloodvial_of_komaki",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
   },
   {
     "id": "bloodvial_of_eldra",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
   },
   {
     "id": "bloodvial_of_rithva",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
   },
   {
     "id": "bloodvial_of_sevira",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
+  },
+  {
+    "id": "seviras_first_signet",
+    "category": "征服者"
+  },
+  {
+    "id": "seviras_second_signet",
+    "category": "征服者"
+  },
+  {
+    "id": "seviras_third_signet",
+    "category": "征服者"
+  },
+  {
+    "id": "mark_of_silas",
+    "category": "征服者"
   },
   {
     "id": "bloodstone_of_sevira",
-    "category": "熔爐標記 & 鮮血標記"
+    "category": "征服者"
   }
 ]
